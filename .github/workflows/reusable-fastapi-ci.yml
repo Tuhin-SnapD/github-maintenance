@@ -1,0 +1,85 @@
+name: Reusable FastAPI CI
+
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        description: Subdirectory containing FastAPI backend
+        required: false
+        type: string
+        default: "."
+      python-version:
+        description: Python version
+        required: false
+        type: string
+        default: "3.12"
+      requirements-file:
+        description: Requirements file relative to working-directory
+        required: false
+        type: string
+        default: "requirements.txt"
+      compile-target:
+        description: Package or directory to bytecode-compile
+        required: false
+        type: string
+        default: "."
+      run-lint:
+        description: Run ruff lint check
+        required: false
+        type: boolean
+        default: true
+      run-tests:
+        description: Run pytest
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  fastapi-ci:
+    name: FastAPI CI (${{ inputs.working-directory }})
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ inputs.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ inputs.python-version }}
+          cache: pip
+
+      - name: Install FastAPI dependencies
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          if [ -f "pyproject.toml" ]; then
+            pip install -e ".[dev]" || pip install -e .
+          elif [ -f "${{ inputs.requirements-file }}" ]; then
+            pip install -r "${{ inputs.requirements-file }}"
+          fi
+          pip install ruff pytest httpx
+
+      - name: Lint with Ruff
+        if: inputs.run-lint
+        shell: bash
+        run: ruff check .
+
+      - name: Verify bytecode compilation
+        shell: bash
+        run: python -m compileall -q ${{ inputs.compile-target }}
+
+      - name: Run FastAPI test suite
+        if: inputs.run-tests
+        shell: bash
+        run: |
+          if [ -d "tests" ] || [ -d "backend/tests" ]; then
+            pytest
+          else
+            echo "::notice::No pytest suite found; skipping test execution."
+          fi

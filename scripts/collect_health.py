@@ -1,0 +1,212 @@
+"""Phase 8: Collect live GitHub Actions, tests, security, and dependency health metrics."""
+
+from __future__ import annotations
+
+import argparse
+import json
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from github_client import GitHubClient, resolve_gh_token
+
+
+def compute_overall_status(
+    *,
+    onboarded_ci: bool,
+    latest_build_conclusion: str | None,
+    critical_or_high_alerts: int,
+    open_codeql_alerts: int,
+    pending_dep_prs: int,
+    medium_or_low_alerts: int,
+    warnings: list[str],
+) -> str:
+    """Apply strict GREEN / YELLOW / RED / GREY status definitions."""
+    if latest_build_conclusion in {"failure", "timed_out", "startup_failure", "action_required"}:
+        return "RED"
+    if critical_or_high_alerts > 0:
+        return "RED"
+    if not onboarded_ci:
+        if open_codeql_alerts > 0 or pending_dep_prs > 0 or medium_or_low_alerts > 0:
+            return "YELLOW" if not critical_or_high_alerts else "RED"
+        return "GREY"
+    if pending_dep_prs > 0 or medium_or_low_alerts > 0 or open_codeql_alerts > 0 or warnings:
+        return "YELLOW"
+    if latest_build_conclusion == "success":
+        return "GREEN"
+    return "GREY"
+
+
+def collect_repo_health(
+    client: GitHubClient,
+    owner: str,
+    repo_meta: dict[str, Any],
+    priority_repos: set[str] | None = None,
+) -> dict[str, Any]:
+    """Collect real health metrics from GitHub REST API without fabricating check data."""
+    name = repo_meta["name"]
+    now_iso = datetime.now(UTC).isoformat()
+
+    # Check workflows defined in .github/workflows
+    wfs_resp = client.get(f"/repos/{owner}/{name}/actions/workflows")
+    all_wfs = (wfs_resp.data or {}).get("workflows", []) if isinstance(wfs_resp.data, dict) else []
+    custom_wfs = [
+        w
+        for w in all_wfs
+        if (w.get("path") or "").startswith(".github/workflows/") and w.get("state") == "active"
+    ]
+    onboarded_ci = len(custom_wfs) > 0
+
+    runs_resp = client.get(f"/repos/{owner}/{name}/actions/runs?per_page=10")
+    runs = (
+        (runs_resp.data or {}).get("workflow_runs", []) if isinstance(runs_resp.data, dict) else []
+    )
+
+    # Separate real CI runs from GitHub dynamic Graph/CodeQL Setup/Dependabot runs
+    ci_runs = [r for r in runs if r.get("event") != "dynamic"]
+    dep_ci_failures = [
+        r
+        for r in ci_runs
+        if r.get("conclusion") == "failure" and "dependabot" in (r.get("head_branch") or "")
+    ]
+    latest_ci = ci_runs[0] if ci_runs else None
+    latest_any = runs[0] if runs else None
+
+    build_status = (
+        latest_ci.get("conclusion")
+        if latest_ci
+        else ("not_configured" if not onboarded_ci else "no_runs")
+    )
+    last_build_at = (latest_ci or latest_any or {}).get("created_at")
+
+    # Pull requests (Dependabot count)
+    pulls_resp = client.get(f"/repos/{owner}/{name}/pulls?state=open&per_page=50")
+    pulls = pulls_resp.data if isinstance(pulls_resp.data, list) else []
+    dep_prs = [p for p in pulls if "dependabot" in (p.get("user", {}).get("login") or "").lower()]
+
+    # Dependabot alerts
+    dep_alerts_resp = client.get(f"/repos/{owner}/{name}/dependabot/alerts?state=open&per_page=100")
+    severities = {"critical": 0, "high": 0, "medium": 0, "low": 0}
+    dep_alerts_total: int | None = None
+    if isinstance(dep_alerts_resp.data, list):
+        dep_alerts_total = len(dep_alerts_resp.data)
+        for alert in dep_alerts_resp.data:
+            sev = (alert.get("security_advisory") or {}).get("severity", "low").lower()
+            severities[sev] = severities.get(sev, 0) + 1
+
+    # CodeQL alerts
+    codeql_resp = client.get(f"/repos/{owner}/{name}/code-scanning/alerts?state=open&per_page=100")
+    codeql_total: int | None = len(codeql_resp.data) if isinstance(codeql_resp.data, list) else None
+
+    warnings: list[str] = []
+    if not onboarded_ci:
+        warnings.append("Missing CI workflow")
+    if dep_ci_failures:
+        warnings.append(f"{len(dep_ci_failures)} Dependabot PR CI failure(s)")
+
+    crit_high = severities["critical"] + severities["high"]
+    med_low = severities["medium"] + severities["low"]
+    overall = compute_overall_status(
+        onboarded_ci=onboarded_ci,
+        latest_build_conclusion=latest_ci.get("conclusion") if latest_ci else None,
+        critical_or_high_alerts=crit_high,
+        open_codeql_alerts=codeql_total or 0,
+        pending_dep_prs=len(dep_prs),
+        medium_or_low_alerts=med_low,
+        warnings=warnings,
+    )
+
+    # Derive test status honestly from CI status + presence of CI
+    if not onboarded_ci:
+        test_status = "unverified"
+    elif latest_ci is None:
+        test_status = "pending"
+    elif latest_ci.get("conclusion") == "success":
+        test_status = "passing"
+    else:
+        test_status = "failing"
+
+    if dep_alerts_total is None and codeql_total is None:
+        security_summary = "unavailable"
+    elif crit_high > 0:
+        dep_n = dep_alerts_total or 0
+        cql_n = codeql_total or 0
+        security_summary = f"{crit_high} critical/high ({dep_n} Dependabot, {cql_n} CodeQL)"
+    elif (dep_alerts_total or 0) > 0 or (codeql_total or 0) > 0:
+        security_summary = f"{dep_alerts_total or 0} Dependabot, {codeql_total or 0} CodeQL"
+    else:
+        security_summary = "clean"
+
+    return {
+        "repository": name,
+        "url": repo_meta["url"],
+        "language": repo_meta.get("primary_language") or "Unknown",
+        "framework": repo_meta.get("framework") or "Unknown",
+        "priority": "pilot" if (priority_repos and name in priority_repos) else "standard",
+        "onboarded_ci": onboarded_ci,
+        "workflows": [w.get("path") for w in custom_wfs],
+        "build_status": build_status,
+        "test_status": test_status,
+        "security_summary": security_summary,
+        "dependabot_alerts": dep_alerts_total,
+        "dependabot_severities": severities,
+        "codeql_alerts": codeql_total,
+        "pending_dependencies": len(dep_prs),
+        "dependabot_ci_failures": len(dep_ci_failures),
+        "last_commit": repo_meta.get("pushed_at") or repo_meta.get("updated_at"),
+        "last_build": last_build_at,
+        "last_health_check": now_iso,
+        "overall_status": overall,
+        "warnings": warnings,
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Collect live GitHub portfolio health metrics.")
+    parser.add_argument("--owner", default="Tuhin-SnapD")
+    parser.add_argument("--inventory", default="configs/repository-inventory.json")
+    parser.add_argument("--output", default="dashboard/data.json")
+    args = parser.parse_args()
+
+    inv = json.loads(Path(args.inventory).read_text(encoding="utf-8"))
+    eligible = [r for r in inv.get("repositories", []) if r.get("maintenance_eligible")]
+    pilot_set = {
+        "codemind",
+        "MeetingMind",
+        "shardx",
+        "paisa-rs",
+        "GoProxy",
+        "Self-Healing-Kubernetes-Monitor",
+        "PricePilot-Intelligent-Pricing-Dashboard",
+        "NewsMelt-Advance-News-Finder",
+        "One-Click-Multi-Cloud-Provisioner",
+        "Real-Time-Stock-Trading-Simulator",
+        "Traceveil",
+        "reconai",
+    }
+
+    client = GitHubClient(token=resolve_gh_token())
+    records = [
+        collect_repo_health(client, args.owner, r, priority_repos=pilot_set) for r in eligible
+    ]
+
+    counts = {"GREEN": 0, "YELLOW": 0, "RED": 0, "GREY": 0}
+    for rec in records:
+        counts[rec["overall_status"]] = counts.get(rec["overall_status"], 0) + 1
+
+    payload = {
+        "generated_at": datetime.now(UTC).isoformat(),
+        "owner": args.owner,
+        "inventory_summary": inv.get("summary", {}),
+        "status_counts": counts,
+        "repositories": records,
+    }
+    out = Path(args.output)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    print(f"Collected health for {len(records)} repositories -> {out} ({counts})")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

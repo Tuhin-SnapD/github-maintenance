@@ -1,0 +1,506 @@
+{
+  "generated_at": "2026-12-13T15:43:23.272197+00:00",
+  "owner": "Tuhin-SnapD",
+  "repositories_audited": 17,
+  "results": [
+    {
+      "repository": "CNN",
+      "open_dependabot_prs": 0,
+      "dependabot_prs": [],
+      "dependabot_alerts_available": true,
+      "open_dependabot_alerts": 0,
+      "dependabot_severities": {
+        "critical": 0,
+        "high": 0,
+        "medium": 0,
+        "low": 0
+      },
+      "open_codeql_alerts": 0
+    },
+    {
+      "repository": "codemind",
+      "open_dependabot_prs": 0,
+      "dependabot_prs": [],
+      "dependabot_alerts_available": true,
+      "open_dependabot_alerts": 0,
+      "dependabot_severities": {
+        "critical": 0,
+        "high": 0,
+        "medium": 0,
+        "low": 0
+      },
+      "open_codeql_alerts": 1
+    },
+    {
+      "repository": "GoProxy",
+      "open_dependabot_prs": 0,
+      "dependabot_prs": [],
+      "dependabot_alerts_available": true,
+      "open_dependabot_alerts": 0,
+      "dependabot_severities": {
+        "critical": 0,
+        "high": 0,
+        "medium": 0,
+        "low": 0
+      },
+      "open_codeql_alerts": 0
+    },
+    {
+      "repository": "Lead-Management-System",
+      "open_dependabot_prs": 0,
+      "dependabot_prs": [],
+      "dependabot_alerts_available": true,
+      "open_dependabot_alerts": 0,
+      "dependabot_severities": {
+        "critical": 0,
+        "high": 0,
+        "medium": 0,
+        "low": 0
+      },
+      "open_codeql_alerts": 0
+    },
+    {
+      "repository": "MeetingMind",
+      "open_dependabot_prs": 19,
+      "dependabot_prs": [
+        {
+          "number": 37,
+          "title": "build(deps-dev): bump vite from 5.4.21 to 8.4.2 in /frontend",
+          "branch": "dependabot/npm_and_yarn/frontend/vite-8.4.2"
+        },
+        {
+          "number": 36,
+          "title": "build(deps): bump lxml from 6.0.2 to 6.1.0 in /backend",
+          "branch": "dependabot/pip/backend/lxml-6.1.0"
+        },
+        {
+          "number": 35,
+          "title": "build(deps): bump python-dotenv from 1.2.1 to 1.2.2 in /backend",
+          "branch": "dependabot/pip/backend/python-dotenv-1.2.2"
+        },
+        {
+          "number": 34,
+          "title": "build(deps): bump protobuf from 6.33.2 to 6.33.5 in /backend",
+          "branch": "dependabot/pip/backend/protobuf-6.33.5"
+        },
+        {
+          "number": 33,
+          "title": "build(deps): bump requests from 2.32.5 to 2.33.0 in /backend",
+          "branch": "dependabot/pip/backend/requests-2.33.0"
+        },
+        {
+          "number": 32,
+          "title": "build(deps): bump wheel from 0.45.1 to 0.46.2 in /backend",
+          "branch": "dependabot/pip/backend/wheel-0.46.2"
+        },
+        {
+          "number": 31,
+          "title": "build(deps): bump multidict from 6.7.0 to 6.9.1 in /backend",
+          "branch": "dependabot/pip/backend/multidict-6.9.1"
+        },
+        {
+          "number": 30,
+          "title": "build(deps): bump cryptography from 46.0.3 to 50.0.0 in /backend",
+          "branch": "dependabot/pip/backend/cryptography-50.0.0"
+        },
+        {
+          "number": 29,
+          "title": "build(deps): bump fsspec from 2025.12.0 to 2026.6.0 in /backend",
+          "branch": "dependabot/pip/backend/fsspec-2026.6.0"
+        },
+        {
+          "number": 28,
+          "title": "build(deps): bump urllib3 from 2.6.1 to 2.8.0 in /backend",
+          "branch": "dependabot/pip/backend/urllib3-2.8.0"
+        },
+        {
+          "number": 27,
+          "title": "build(deps): bump python-multipart from 0.0.20 to 0.0.31 in /backend",
+          "branch": "dependabot/pip/backend/python-multipart-0.0.31"
+        },
+        {
+          "number": 26,
+          "title": "build(deps): bump anyio from 4.12.0 to 4.14.2 in /backend",
+          "branch": "dependabot/pip/backend/anyio-4.14.2"
+        },
+        {
+          "number": 25,
+          "title": "build(deps): bump pydantic-settings from 2.12.0 to 2.14.2 in /backend",
+          "branch": "dependabot/pip/backend/pydantic-settings-2.14.2"
+        },
+        {
+          "number": 24,
+          "title": "build(deps): bump starlette from 0.50.0 to 1.3.1 in /backend",
+          "branch": "dependabot/pip/backend/starlette-1.3.1"
+        },
+        {
+          "number": 23,
+          "title": "build(deps): bump idna from 3.11 to 3.15 in /backend",
+          "branch": "dependabot/pip/backend/idna-3.15"
+        },
+        {
+          "number": 22,
+          "title": "build(deps): bump httplib2 from 0.31.0 to 0.32.0 in /backend",
+          "branch": "dependabot/pip/backend/httplib2-0.32.0"
+        },
+        {
+          "number": 21,
+          "title": "build(deps): bump aiohttp from 3.13.2 to 3.14.4 in /backend",
+          "branch": "dependabot/pip/backend/aiohttp-3.14.4"
+        },
+        {
+          "number": 16,
+          "title": "build(deps): bump torch from 2.9.1 to 2.13.0 in /backend",
+          "branch": "dependabot/pip/backend/torch-2.13.0"
+        },
+        {
+          "number": 7,
+          "title": "build(deps): bump glob and eslint in /frontend",
+          "branch": "dependabot/npm_and_yarn/frontend/multi-1c21c0afcd"
+        }
+      ],
+      "dependabot_alerts_available": true,
+      "open_dependabot_alerts": 98,
+      "dependabot_severities": {
+        "critical": 1,
+        "high": 34,
+        "medium": 40,
+        "low": 23
+      },
+      "open_codeql_alerts": 2
+    },
+    {
+      "repository": "NewsMelt-Advance-News-Finder",
+      "open_dependabot_prs": 14,
+      "dependabot_prs": [
+        {
+          "number": 19,
+          "title": "Bump lxml from 6.0.0 to 6.1.0",
+          "branch": "dependabot/pip/lxml-6.1.0"
+        },
+        {
+          "number": 18,
+          "title": "Bump pygments from 2.19.2 to 2.20.0",
+          "branch": "dependabot/pip/pygments-2.20.0"
+        },
+        {
+          "number": 17,
+          "title": "Bump protobuf from 6.31.1 to 6.33.5",
+          "branch": "dependabot/pip/protobuf-6.33.5"
+        },
+        {
+          "number": 16,
+          "title": "Bump idna from 3.10 to 3.15",
+          "branch": "dependabot/pip/idna-3.15"
+        },
+        {
+          "number": 15,
+          "title": "Bump sentencepiece from 0.2.0 to 0.2.1",
+          "branch": "dependabot/pip/sentencepiece-0.2.1"
+        },
+        {
+          "number": 14,
+          "title": "Bump requests from 2.32.4 to 2.33.0",
+          "branch": "dependabot/pip/requests-2.33.0"
+        },
+        {
+          "number": 13,
+          "title": "Bump orjson from 3.11.1 to 3.11.6",
+          "branch": "dependabot/pip/orjson-3.11.6"
+        },
+        {
+          "number": 12,
+          "title": "Bump python-dotenv from 1.1.1 to 1.2.2",
+          "branch": "dependabot/pip/python-dotenv-1.2.2"
+        },
+        {
+          "number": 9,
+          "title": "Bump pillow from 11.3.0 to 13.0.0",
+          "branch": "dependabot/pip/pillow-13.0.0"
+        },
+        {
+          "number": 7,
+          "title": "Bump transformers from 4.54.1 to 5.10.1",
+          "branch": "dependabot/pip/transformers-5.10.1"
+        },
+        {
+          "number": 6,
+          "title": "Bump filelock from 3.18.0 to 4.3.0",
+          "branch": "dependabot/pip/filelock-4.3.0"
+        },
+        {
+          "number": 4,
+          "title": "Bump lxml-html-clean from 0.4.2 to 0.4.7",
+          "branch": "dependabot/pip/lxml-html-clean-0.4.7"
+        },
+        {
+          "number": 3,
+          "title": "Bump torch from 2.7.1 to 2.13.0",
+          "branch": "dependabot/pip/torch-2.13.0"
+        },
+        {
+          "number": 2,
+          "title": "Bump soupsieve from 2.7 to 4.0",
+          "branch": "dependabot/pip/soupsieve-4.0"
+        }
+      ],
+      "dependabot_alerts_available": true,
+      "open_dependabot_alerts": 100,
+      "dependabot_severities": {
+        "critical": 5,
+        "high": 42,
+        "medium": 28,
+        "low": 25
+      },
+      "open_codeql_alerts": 0
+    },
+    {
+      "repository": "One-Click-Multi-Cloud-Provisioner",
+      "open_dependabot_prs": 0,
+      "dependabot_prs": [],
+      "dependabot_alerts_available": true,
+      "open_dependabot_alerts": 0,
+      "dependabot_severities": {
+        "critical": 0,
+        "high": 0,
+        "medium": 0,
+        "low": 0
+      },
+      "open_codeql_alerts": 0
+    },
+    {
+      "repository": "paisa-rs",
+      "open_dependabot_prs": 0,
+      "dependabot_prs": [],
+      "dependabot_alerts_available": true,
+      "open_dependabot_alerts": 0,
+      "dependabot_severities": {
+        "critical": 0,
+        "high": 0,
+        "medium": 0,
+        "low": 0
+      },
+      "open_codeql_alerts": 1
+    },
+    {
+      "repository": "Portfolio",
+      "open_dependabot_prs": 4,
+      "dependabot_prs": [
+        {
+          "number": 10,
+          "title": "Bump postcss and next",
+          "branch": "dependabot/npm_and_yarn/multi-91bdee1e9d"
+        },
+        {
+          "number": 9,
+          "title": "Bump diff from 5.2.0 to 5.2.2",
+          "branch": "dependabot/npm_and_yarn/diff-5.2.2"
+        },
+        {
+          "number": 8,
+          "title": "Bump next-mdx-remote from 4.4.1 to 6.0.0",
+          "branch": "dependabot/npm_and_yarn/next-mdx-remote-6.0.0"
+        },
+        {
+          "number": 6,
+          "title": "Bump zod from 3.25.76 to 4.6.6",
+          "branch": "dependabot/npm_and_yarn/zod-4.6.6"
+        }
+      ],
+      "dependabot_alerts_available": true,
+      "open_dependabot_alerts": 58,
+      "dependabot_severities": {
+        "critical": 3,
+        "high": 31,
+        "medium": 21,
+        "low": 3
+      },
+      "open_codeql_alerts": 9
+    },
+    {
+      "repository": "PricePilot-Intelligent-Pricing-Dashboard",
+      "open_dependabot_prs": 3,
+      "dependabot_prs": [
+        {
+          "number": 30,
+          "title": "Bump the npm_and_yarn group across 1 directory with 14 updates",
+          "branch": "dependabot/npm_and_yarn/price-optimiser-frontend/npm_and_yarn-a6343e25b8"
+        },
+        {
+          "number": 3,
+          "title": "Bump qs and express in /price-optimiser-frontend",
+          "branch": "dependabot/npm_and_yarn/price-optimiser-frontend/multi-bbf9670a95"
+        },
+        {
+          "number": 1,
+          "title": "Bump body-parser and express in /price-optimiser-frontend",
+          "branch": "dependabot/npm_and_yarn/price-optimiser-frontend/multi-b0d9747a9e"
+        }
+      ],
+      "dependabot_alerts_available": true,
+      "open_dependabot_alerts": 100,
+      "dependabot_severities": {
+        "critical": 3,
+        "high": 55,
+        "medium": 36,
+        "low": 6
+      },
+      "open_codeql_alerts": 0
+    },
+    {
+      "repository": "Real-Time-Stock-Trading-Simulator",
+      "open_dependabot_prs": 0,
+      "dependabot_prs": [],
+      "dependabot_alerts_available": true,
+      "open_dependabot_alerts": 0,
+      "dependabot_severities": {
+        "critical": 0,
+        "high": 0,
+        "medium": 0,
+        "low": 0
+      },
+      "open_codeql_alerts": 1
+    },
+    {
+      "repository": "reconai",
+      "open_dependabot_prs": 0,
+      "dependabot_prs": [],
+      "dependabot_alerts_available": true,
+      "open_dependabot_alerts": 0,
+      "dependabot_severities": {
+        "critical": 0,
+        "high": 0,
+        "medium": 0,
+        "low": 0
+      },
+      "open_codeql_alerts": 0
+    },
+    {
+      "repository": "Self-Healing-Kubernetes-Monitor",
+      "open_dependabot_prs": 0,
+      "dependabot_prs": [],
+      "dependabot_alerts_available": true,
+      "open_dependabot_alerts": 0,
+      "dependabot_severities": {
+        "critical": 0,
+        "high": 0,
+        "medium": 0,
+        "low": 0
+      },
+      "open_codeql_alerts": 4
+    },
+    {
+      "repository": "shardx",
+      "open_dependabot_prs": 0,
+      "dependabot_prs": [],
+      "dependabot_alerts_available": true,
+      "open_dependabot_alerts": 0,
+      "dependabot_severities": {
+        "critical": 0,
+        "high": 0,
+        "medium": 0,
+        "low": 0
+      },
+      "open_codeql_alerts": 0
+    },
+    {
+      "repository": "Todos-List",
+      "open_dependabot_prs": 6,
+      "dependabot_prs": [
+        {
+          "number": 6,
+          "title": "Bump terser from 5.43.1 to 5.51.4",
+          "branch": "dependabot/npm_and_yarn/terser-5.51.4"
+        },
+        {
+          "number": 5,
+          "title": "Bump http-proxy-middleware from 2.0.9 to 2.0.12",
+          "branch": "dependabot/npm_and_yarn/http-proxy-middleware-2.0.12"
+        },
+        {
+          "number": 4,
+          "title": "Bump ws",
+          "branch": "dependabot/npm_and_yarn/multi-3d128a1c33"
+        },
+        {
+          "number": 3,
+          "title": "Bump cross-spawn from 7.0.6 to 7.1.2",
+          "branch": "dependabot/npm_and_yarn/cross-spawn-7.1.2"
+        },
+        {
+          "number": 2,
+          "title": "Bump node-forge from 1.3.1 to 1.4.4",
+          "branch": "dependabot/npm_and_yarn/node-forge-1.4.4"
+        },
+        {
+          "number": 1,
+          "title": "Bump minimatch and sucrase",
+          "branch": "dependabot/npm_and_yarn/multi-96791dfcaa"
+        }
+      ],
+      "dependabot_alerts_available": true,
+      "open_dependabot_alerts": 100,
+      "dependabot_severities": {
+        "critical": 3,
+        "high": 55,
+        "medium": 30,
+        "low": 12
+      },
+      "open_codeql_alerts": 1
+    },
+    {
+      "repository": "Traceveil",
+      "open_dependabot_prs": 0,
+      "dependabot_prs": [],
+      "dependabot_alerts_available": true,
+      "open_dependabot_alerts": 0,
+      "dependabot_severities": {
+        "critical": 0,
+        "high": 0,
+        "medium": 0,
+        "low": 0
+      },
+      "open_codeql_alerts": 0
+    },
+    {
+      "repository": "Tuhin-SnapD.github.io",
+      "open_dependabot_prs": 5,
+      "dependabot_prs": [
+        {
+          "number": 6,
+          "title": "Bump esbuild and vite",
+          "branch": "dependabot/npm_and_yarn/multi-706bed34dc"
+        },
+        {
+          "number": 5,
+          "title": "Bump rollup from 4.52.5 to 4.70.2",
+          "branch": "dependabot/npm_and_yarn/rollup-4.70.2"
+        },
+        {
+          "number": 4,
+          "title": "Bump source-map-js from 1.2.1 to 1.3.0",
+          "branch": "dependabot/npm_and_yarn/source-map-js-1.3.0"
+        },
+        {
+          "number": 3,
+          "title": "Bump nanoid from 3.3.11 to 3.3.20",
+          "branch": "dependabot/npm_and_yarn/nanoid-3.3.20"
+        },
+        {
+          "number": 2,
+          "title": "Bump postcss from 8.5.6 to 8.5.35",
+          "branch": "dependabot/npm_and_yarn/postcss-8.5.35"
+        }
+      ],
+      "dependabot_alerts_available": true,
+      "open_dependabot_alerts": 16,
+      "dependabot_severities": {
+        "critical": 0,
+        "high": 6,
+        "medium": 9,
+        "low": 1
+      },
+      "open_codeql_alerts": 0
+    }
+  ]
+}

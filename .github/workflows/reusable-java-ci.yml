@@ -1,0 +1,58 @@
+name: Reusable Java CI
+
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        description: Subdirectory containing pom.xml or build.gradle
+        required: false
+        type: string
+        default: "."
+      java-version:
+        description: Java LTS version
+        required: false
+        type: string
+        default: "21"
+      distribution:
+        description: JDK distribution
+        required: false
+        type: string
+        default: "temurin"
+
+permissions:
+  contents: read
+
+jobs:
+  java-ci:
+    name: Java CI (${{ inputs.working-directory }})
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK ${{ inputs.java-version }}
+        uses: actions/setup-java@v4
+        with:
+          java-version: ${{ inputs.java-version }}
+          distribution: ${{ inputs.distribution }}
+
+      - name: Build and test with Maven or Gradle
+        shell: bash
+        run: |
+          if [ -f "mvnw" ]; then
+            chmod +x mvnw
+            ./mvnw -B verify
+          elif [ -f "pom.xml" ]; then
+            mvn -B verify
+          elif [ -f "gradlew" ]; then
+            chmod +x gradlew
+            ./gradlew check build
+          elif [ -f "build.gradle" ] || [ -f "build.gradle.kts" ]; then
+            gradle check build
+          else
+            echo "::error::No Maven or Gradle build manifest found."
+            exit 1
+          fi

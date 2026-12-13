@@ -1,0 +1,62 @@
+name: Update & Publish Health Dashboard
+
+on:
+  schedule:
+    # Weekly Wednesday 03:00 UTC dashboard refresh
+    - cron: "0 3 * * 3"
+  push:
+    branches: [main]
+    paths:
+      - "dashboard/**"
+      - "scripts/collect_health.py"
+      - "scripts/generate_dashboard.py"
+      - "configs/repository-inventory.json"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: dashboard-pages
+  cancel-in-progress: true
+
+jobs:
+  build-dashboard:
+    name: Refresh Live Health Data & Deploy Dashboard
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.PORTFOLIO_AUDIT_TOKEN || github.token }}
+      GITHUB_OWNER: Tuhin-SnapD
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Collect live health data (non-destructive if rate-limited)
+        continue-on-error: true
+        run: python scripts/collect_health.py --owner "${{ env.GITHUB_OWNER }}" --inventory configs/repository-inventory.json --output dashboard/data.json
+
+      - name: Generate summary reports
+        run: python scripts/generate_dashboard.py --health dashboard/data.json --report reports/latest-health-summary.md
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v4
+
+      - name: Upload dashboard artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dashboard
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

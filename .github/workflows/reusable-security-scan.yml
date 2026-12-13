@@ -1,0 +1,70 @@
+name: Reusable Security Scan
+
+on:
+  workflow_call:
+    inputs:
+      codeql-language:
+        description: CodeQL language (python, javascript-typescript, go, rust, java-kotlin) or empty to skip
+        required: false
+        type: string
+        default: ""
+      trivy-fs-scan:
+        description: Run Trivy filesystem and misconfiguration scan
+        required: false
+        type: boolean
+        default: true
+      fail-on-critical:
+        description: Fail job if critical/high vulnerabilities are found by Trivy
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  codeql:
+    name: CodeQL (${{ inputs.codeql-language }})
+    if: inputs.codeql-language != ''
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: ${{ inputs.codeql-language }}
+
+      - name: Autobuild
+        uses: github/codeql-action/autobuild@v3
+
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@v3
+
+  trivy-fs:
+    name: Trivy Vulnerability & Misconfig Scan
+    if: inputs.trivy-fs-scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run Trivy filesystem & config scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,misconfig,secret
+          format: sarif
+          output: trivy-results.sarif
+          ignore-unfixed: true
+          exit-code: ${{ inputs.fail-on-critical && '1' || '0' }}
+          severity: CRITICAL,HIGH
+
+      - name: Upload Trivy SARIF to GitHub Security
+        if: always() && hashFiles('trivy-results.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: trivy-results.sarif

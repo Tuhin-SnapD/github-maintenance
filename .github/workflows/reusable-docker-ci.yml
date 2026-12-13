@@ -1,0 +1,55 @@
+name: Reusable Docker Validation CI
+
+on:
+  workflow_call:
+    inputs:
+      context:
+        description: Docker build context path
+        required: false
+        type: string
+        default: "."
+      dockerfile:
+        description: Path to Dockerfile
+        required: false
+        type: string
+        default: "Dockerfile"
+      scan-image:
+        description: Run Trivy vulnerability scan on built image
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  docker-ci:
+    name: Docker Build & Scan (${{ inputs.dockerfile }})
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Docker image (validation only, no push)
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ inputs.context }}
+          file: ${{ inputs.dockerfile }}
+          load: true
+          push: false
+          tags: ci-validation:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Scan image with Trivy
+        if: inputs.scan-image
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ci-validation:latest
+          format: table
+          exit-code: "0"
+          ignore-unfixed: true
+          severity: CRITICAL,HIGH

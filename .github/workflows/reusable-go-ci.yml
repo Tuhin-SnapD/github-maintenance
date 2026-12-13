@@ -1,0 +1,63 @@
+name: Reusable Go CI
+
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        description: Subdirectory containing go.mod
+        required: false
+        type: string
+        default: "."
+      go-version:
+        description: Go version (defaults to go.mod toolchain/version if 'go.mod')
+        required: false
+        type: string
+        default: "go.mod"
+      run-race-tests:
+        description: Enable Go race detector during tests
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  go-ci:
+    name: Go CI (${{ inputs.working-directory }})
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: ${{ inputs.go-version == 'go.mod' && format('{0}/go.mod', inputs.working-directory) || '' }}
+          go-version: ${{ inputs.go-version != 'go.mod' && inputs.go-version || '' }}
+          cache: true
+          cache-dependency-path: ${{ inputs.working-directory }}/go.sum
+
+      - name: Verify Go modules
+        shell: bash
+        run: go mod verify
+
+      - name: Run go vet
+        shell: bash
+        run: go vet ./...
+
+      - name: Run tests
+        shell: bash
+        run: |
+          if [ "${{ inputs.run-race-tests }}" = "true" ]; then
+            go test -race ./...
+          else
+            go test ./...
+          fi
+
+      - name: Build packages
+        shell: bash
+        run: go build ./...

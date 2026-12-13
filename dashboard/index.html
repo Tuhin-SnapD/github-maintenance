@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GitHub Maintenance — Tuhin-SnapD Portfolio Health</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <p class="eyebrow">Tuhin-SnapD / github-maintenance</p>
+      <h1>Centralized Repository Health Platform</h1>
+    </div>
+    <div class="meta-box">
+      <span id="last-updated">Loading telemetry...</span>
+      <span id="inventory-pill" class="pill">Inventory: —</span>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="kpi-grid" aria-label="Status summary">
+      <article class="kpi-card kpi-green" data-status-filter="GREEN">
+        <span class="kpi-label">GREEN — Passing</span>
+        <strong class="kpi-value" id="count-green">0</strong>
+      </article>
+      <article class="kpi-card kpi-yellow" data-status-filter="YELLOW">
+        <span class="kpi-label">YELLOW — Warnings / Deps</span>
+        <strong class="kpi-value" id="count-yellow">0</strong>
+      </article>
+      <article class="kpi-card kpi-red" data-status-filter="RED">
+        <span class="kpi-label">RED — Failing / Critical</span>
+        <strong class="kpi-value" id="count-red">0</strong>
+      </article>
+      <article class="kpi-card kpi-grey" data-status-filter="GREY">
+        <span class="kpi-label">GREY — Not Onboarded</span>
+        <strong class="kpi-value" id="count-grey">0</strong>
+      </article>
+    </section>
+
+    <section class="filters" aria-label="Repository filters">
+      <label>
+        <span>Repository</span>
+        <input id="filter-repo" type="search" placeholder="Search repository name..." />
+      </label>
+      <label>
+        <span>Language</span>
+        <select id="filter-language"><option value="">All languages</option></select>
+      </label>
+      <label>
+        <span>Build Status</span>
+        <select id="filter-build">
+          <option value="">All build states</option>
+          <option value="success">success</option>
+          <option value="failure">failure</option>
+          <option value="not_configured">not_configured</option>
+          <option value="no_runs">no_runs</option>
+        </select>
+      </label>
+      <label>
+        <span>Security</span>
+        <select id="filter-security">
+          <option value="">All security states</option>
+          <option value="critical_high">Critical / High Alerts</option>
+          <option value="codeql">CodeQL Findings</option>
+          <option value="clean">Clean</option>
+        </select>
+      </label>
+      <label>
+        <span>Priority</span>
+        <select id="filter-priority">
+          <option value="">All priorities</option>
+          <option value="pilot">Pilot (High Priority)</option>
+          <option value="standard">Standard</option>
+        </select>
+      </label>
+      <label>
+        <span>Overall Status</span>
+        <select id="filter-status">
+          <option value="">All statuses</option>
+          <option value="GREEN">GREEN</option>
+          <option value="YELLOW">YELLOW</option>
+          <option value="RED">RED</option>
+          <option value="GREY">GREY</option>
+        </select>
+      </label>
+      <button id="reset-filters" type="button">Reset</button>
+    </section>
+
+    <section class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Repository</th>
+            <th>Language / Stack</th>
+            <th>Build</th>
+            <th>Tests</th>
+            <th>Security</th>
+            <th>Dependencies</th>
+            <th>Last Commit</th>
+            <th>Last Build</th>
+            <th>Last Health Check</th>
+            <th>Overall Status</th>
+          </tr>
+        </thead>
+        <tbody id="repo-rows">
+          <tr><td colspan="10" class="empty">Loading live repository health data...</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

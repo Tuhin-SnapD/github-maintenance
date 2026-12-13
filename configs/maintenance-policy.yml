@@ -1,0 +1,78 @@
+version: 1
+owner: Tuhin-SnapD
+control_plane_repo: Tuhin-SnapD/github-maintenance
+
+eligibility:
+  require_owner: Tuhin-SnapD
+  exclude_forks: true
+  exclude_archived: true
+  exempt_repositories:
+    - Tuhin-SnapD          # GitHub profile README repository (no executable codebase)
+    - github-maintenance   # Self-managed by its own dedicated CI workflows
+
+onboarding:
+  default_dry_run: true
+  preserve_custom_workflows: true
+  use_pull_requests: true
+  branch_prefix: chore/onboard-central-ci
+  auto_merge_dependabot: false
+  default_ci_ref: main
+
+dependabot:
+  schedule_interval: weekly
+  open_pull_requests_limit: 5
+  github_actions_limit: 3
+  security_updates_enabled: true
+
+schedules:
+  # Staggered weekly crons (UTC) to prevent GitHub Actions concurrency spikes
+  tiers:
+    tier_1_core:
+      cron: "15 2 * * 1"     # Monday 02:15 UTC
+      repos:
+        - codemind
+        - MeetingMind
+        - paisa-rs
+        - shardx
+        - reconai
+        - Traceveil
+    tier_2_apps:
+      cron: "15 3 * * 3"     # Wednesday 03:15 UTC
+      repos:
+        - GoProxy
+        - Self-Healing-Kubernetes-Monitor
+        - PricePilot-Intelligent-Pricing-Dashboard
+        - One-Click-Multi-Cloud-Provisioner
+        - Real-Time-Stock-Trading-Simulator
+        - Lead-Management-System
+    tier_3_web_ml:
+      cron: "15 4 * * 5"     # Friday 04:15 UTC
+      repos:
+        - Portfolio
+        - NewsMelt-Advance-News-Finder
+        - CNN
+        - Todos-List
+        - Tuhin-SnapD.github.io
+
+cost_optimization:
+  runner: ubuntu-latest
+  cancel_in_progress: true
+  artifact_retention_days: 7
+  max_matrix_versions_per_stack: 2
+  free_tier_monthly_minutes_budget: 2000
+
+notifications:
+  notify_on_success: false
+  notify_on:
+    - ci_failure
+    - security_vulnerability
+    - dependabot_ci_failure
+    - missing_ci
+    - scheduled_health_check_failure
+  channel: github_issue
+
+status_rules:
+  GREEN: "All configured checks passing and no critical/high open security findings"
+  YELLOW: "Non-critical warnings, pending dependency updates, or open non-critical alerts"
+  RED: "Failed build, failed tests, critical/high security vulnerability, or broken CI"
+  GREY: "Not onboarded or insufficient check data"

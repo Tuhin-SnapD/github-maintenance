@@ -1,0 +1,64 @@
+name: Reusable IaC Validation CI
+
+on:
+  workflow_call:
+    inputs:
+      terraform-dirs:
+        description: Space-separated Terraform directories to validate
+        required: false
+        type: string
+        default: ""
+      ansible-playbook:
+        description: Optional Ansible playbook path for syntax-check
+        required: false
+        type: string
+        default: ""
+      terraform-version:
+        description: Terraform CLI version
+        required: false
+        type: string
+        default: "1.9.8"
+
+permissions:
+  contents: read
+
+jobs:
+  iac-ci:
+    name: IaC Validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Terraform
+        if: inputs.terraform-dirs != ''
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ inputs.terraform-version }}
+          terraform_wrapper: false
+
+      - name: Validate Terraform configurations
+        if: inputs.terraform-dirs != ''
+        shell: bash
+        run: |
+          terraform fmt -check -recursive
+          for dir in ${{ inputs.terraform-dirs }}; do
+            if [ -d "$dir" ]; then
+              echo "Validating Terraform in $dir"
+              terraform -chdir="$dir" init -backend=false
+              terraform -chdir="$dir" validate
+            fi
+          done
+
+      - name: Set up Python for Ansible
+        if: inputs.ansible-playbook != ''
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Ansible syntax check
+        if: inputs.ansible-playbook != ''
+        shell: bash
+        run: |
+          pip install ansible-core
+          ansible-playbook "${{ inputs.ansible-playbook }}" --syntax-check

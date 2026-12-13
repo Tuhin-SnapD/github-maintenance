@@ -1,0 +1,126 @@
+{
+  "version": "1.0",
+  "control_plane": "Tuhin-SnapD/github-maintenance",
+  "pinned_actions": {
+    "checkout": "actions/checkout@v4",
+    "setup_python": "actions/setup-python@v5",
+    "setup_node": "actions/setup-node@v4",
+    "setup_go": "actions/setup-go@v5",
+    "rust_toolchain": "dtolnay/rust-toolchain@stable",
+    "rust_cache": "Swatinem/rust-cache@v2",
+    "setup_java": "actions/setup-java@v4",
+    "setup_php": "shivammathur/setup-php@v2",
+    "setup_buildx": "docker/setup-buildx-action@v3",
+    "docker_build": "docker/build-push-action@v6",
+    "setup_terraform": "hashicorp/setup-terraform@v3",
+    "codeql_init": "github/codeql-action/init@v3",
+    "codeql_autobuild": "github/codeql-action/autobuild@v3",
+    "codeql_analyze": "github/codeql-action/analyze@v3",
+    "trivy": "aquasecurity/trivy-action@0.28.0",
+    "pnpm_setup": "pnpm/action-setup@v4",
+    "upload_artifact": "actions/upload-artifact@v4",
+    "github_script": "actions/github-script@v7"
+  },
+  "stacks": {
+    "django": {
+      "reusable_workflow": ".github/workflows/reusable-django-ci.yml",
+      "dependabot_ecosystem": "pip",
+      "codeql_language": "python",
+      "indicators": {
+        "files": ["manage.py"],
+        "dependency_contains": ["Django", "django"]
+      }
+    },
+    "fastapi": {
+      "reusable_workflow": ".github/workflows/reusable-fastapi-ci.yml",
+      "dependabot_ecosystem": "pip",
+      "codeql_language": "python",
+      "indicators": {
+        "dependency_contains": ["fastapi", "FastAPI"]
+      }
+    },
+    "python": {
+      "reusable_workflow": ".github/workflows/reusable-python-ci.yml",
+      "dependabot_ecosystem": "pip",
+      "codeql_language": "python",
+      "indicators": {
+        "files": ["pyproject.toml", "requirements.txt", "setup.py", "Pipfile"],
+        "extensions": [".py"]
+      }
+    },
+    "react": {
+      "reusable_workflow": ".github/workflows/reusable-react-ci.yml",
+      "dependabot_ecosystem": "npm",
+      "codeql_language": "javascript-typescript",
+      "indicators": {
+        "dependency_contains": ["\"react\"", "\"next\"", "\"react-scripts\""]
+      }
+    },
+    "angular": {
+      "reusable_workflow": ".github/workflows/reusable-angular-ci.yml",
+      "dependabot_ecosystem": "npm",
+      "codeql_language": "javascript-typescript",
+      "indicators": {
+        "files": ["angular.json"],
+        "dependency_contains": ["@angular/core"]
+      }
+    },
+    "node": {
+      "reusable_workflow": ".github/workflows/reusable-node-ci.yml",
+      "dependabot_ecosystem": "npm",
+      "codeql_language": "javascript-typescript",
+      "indicators": {
+        "files": ["package.json"]
+      }
+    },
+    "go": {
+      "reusable_workflow": ".github/workflows/reusable-go-ci.yml",
+      "dependabot_ecosystem": "gomod",
+      "codeql_language": "go",
+      "indicators": {
+        "files": ["go.mod"]
+      }
+    },
+    "rust": {
+      "reusable_workflow": ".github/workflows/reusable-rust-ci.yml",
+      "dependabot_ecosystem": "cargo",
+      "codeql_language": "rust",
+      "indicators": {
+        "files": ["Cargo.toml"]
+      }
+    },
+    "java": {
+      "reusable_workflow": ".github/workflows/reusable-java-ci.yml",
+      "dependabot_ecosystem": "maven",
+      "codeql_language": "java-kotlin",
+      "indicators": {
+        "files": ["pom.xml", "build.gradle", "build.gradle.kts"]
+      }
+    },
+    "php": {
+      "reusable_workflow": ".github/workflows/reusable-php-ci.yml",
+      "dependabot_ecosystem": "composer",
+      "codeql_language": null,
+      "indicators": {
+        "files": ["composer.json"]
+      }
+    },
+    "docker": {
+      "reusable_workflow": ".github/workflows/reusable-docker-ci.yml",
+      "dependabot_ecosystem": "docker",
+      "codeql_language": null,
+      "indicators": {
+        "files": ["Dockerfile", "Dockerfile.backend", "Dockerfile.sandbox", "docker-compose.yml", "compose.yaml"]
+      }
+    },
+    "iac": {
+      "reusable_workflow": ".github/workflows/reusable-iac-ci.yml",
+      "dependabot_ecosystem": "terraform",
+      "codeql_language": null,
+      "indicators": {
+        "extensions": [".tf"],
+        "files": ["ansible.cfg"]
+      }
+    }
+  }
+}

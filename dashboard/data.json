@@ -1,0 +1,519 @@
+{
+  "generated_at": "2026-12-13T15:42:43.081572+00:00",
+  "owner": "Tuhin-SnapD",
+  "inventory_summary": {
+    "total_accessible_repositories": 61,
+    "owned_repositories": 60,
+    "owned_public_repositories": 59,
+    "owned_private_repositories": 1,
+    "archived_repositories": 40,
+    "active_owned_repositories": 20,
+    "forked_owned_repositories": 2,
+    "collaborator_repositories": 1,
+    "maintenance_eligible_repositories": 17
+  },
+  "status_counts": {
+    "GREEN": 0,
+    "YELLOW": 4,
+    "RED": 7,
+    "GREY": 6
+  },
+  "repositories": [
+    {
+      "repository": "CNN",
+      "url": "https://github.com/Tuhin-SnapD/CNN",
+      "language": "Python",
+      "framework": "python",
+      "priority": "standard",
+      "onboarded_ci": false,
+      "workflows": [],
+      "build_status": "not_configured",
+      "test_status": "unverified",
+      "security_summary": "clean",
+      "dependabot_alerts": 0,
+      "dependabot_severities": {
+        "critical": 0,
+        "high": 0,
+        "medium": 0,
+        "low": 0
+      },
+      "codeql_alerts": 0,
+      "pending_dependencies": 0,
+      "dependabot_ci_failures": 0,
+      "last_commit": "2026-12-13T15:17:50Z",
+      "last_build": "2026-12-13T15:17:52Z",
+      "last_health_check": "2026-12-13T15:41:44.382247+00:00",
+      "overall_status": "GREY",
+      "warnings": [
+        "Missing CI workflow"
+      ]
+    },
+    {
+      "repository": "codemind",
+      "url": "https://github.com/Tuhin-SnapD/codemind",
+      "language": "Python",
+      "framework": "fastapi, docker",
+      "priority": "pilot",
+      "onboarded_ci": false,
+      "workflows": [],
+      "build_status": "not_configured",
+      "test_status": "unverified",
+      "security_summary": "0 Dependabot, 1 CodeQL",
+      "dependabot_alerts": 0,
+      "dependabot_severities": {
+        "critical": 0,
+        "high": 0,
+        "medium": 0,
+        "low": 0
+      },
+      "codeql_alerts": 1,
+      "pending_dependencies": 0,
+      "dependabot_ci_failures": 0,
+      "last_commit": "2026-12-13T15:07:17Z",
+      "last_build": "2026-12-13T15:07:18Z",
+      "last_health_check": "2026-12-13T15:41:47.132100+00:00",
+      "overall_status": "YELLOW",
+      "warnings": [
+        "Missing CI workflow"
+      ]
+    },
+    {
+      "repository": "GoProxy",
+      "url": "https://github.com/Tuhin-SnapD/GoProxy",
+      "language": "Go",
+      "framework": "go, docker",
+      "priority": "pilot",
+      "onboarded_ci": false,
+      "workflows": [],
+      "build_status": "not_configured",
+      "test_status": "unverified",
+      "security_summary": "clean",
+      "dependabot_alerts": 0,
+      "dependabot_severities": {
+        "critical": 0,
+        "high": 0,
+        "medium": 0,
+        "low": 0
+      },
+      "codeql_alerts": 0,
+      "pending_dependencies": 0,
+      "dependabot_ci_failures": 0,
+      "last_commit": "2025-08-08T09:58:13Z",
+      "last_build": "2026-12-13T09:26:50Z",
+      "last_health_check": "2026-12-13T15:41:49.756731+00:00",
+      "overall_status": "GREY",
+      "warnings": [
+        "Missing CI workflow"
+      ]
+    },
+    {
+      "repository": "Lead-Management-System",
+      "url": "https://github.com/Tuhin-SnapD/Lead-Management-System",
+      "language": "HTML",
+      "framework": "django",
+      "priority": "standard",
+      "onboarded_ci": false,
+      "workflows": [],
+      "build_status": "not_configured",
+      "test_status": "unverified",
+      "security_summary": "clean",
+      "dependabot_alerts": 0,
+      "dependabot_severities": {
+        "critical": 0,
+        "high": 0,
+        "medium": 0,
+        "low": 0
+      },
+      "codeql_alerts": 0,
+      "pending_dependencies": 0,
+      "dependabot_ci_failures": 0,
+      "last_commit": "2026-12-13T07:36:24Z",
+      "last_build": "2026-12-13T07:37:14Z",
+      "last_health_check": "2026-12-13T15:41:53.133765+00:00",
+      "overall_status": "GREY",
+      "warnings": [
+        "Missing CI workflow"
+      ]
+    },
+    {
+      "repository": "MeetingMind",
+      "url": "https://github.com/Tuhin-SnapD/MeetingMind",
+      "language": "Python",
+      "framework": "fastapi, react, docker",
+      "priority": "pilot",
+      "onboarded_ci": true,
+      "workflows": [
+        ".github/workflows/ci.yml"
+      ],
+      "build_status": "failure",
+      "test_status": "failing",
+      "security_summary": "35 critical/high (98 Dependabot, 2 CodeQL)",
+      "dependabot_alerts": 98,
+      "dependabot_severities": {
+        "critical": 1,
+        "high": 34,
+        "medium": 40,
+        "low": 23
+      },
+      "codeql_alerts": 2,
+      "pending_dependencies": 19,
+      "dependabot_ci_failures": 1,
+      "last_commit": "2026-12-13T11:58:32Z",
+      "last_build": "2026-12-13T11:58:37Z",
+      "last_health_check": "2026-12-13T15:41:56.223541+00:00",
+      "overall_status": "RED",
+      "warnings": [
+        "1 Dependabot PR CI failure(s)"
+      ]
+    },
+    {
+      "repository": "NewsMelt-Advance-News-Finder",
+      "url": "https://github.com/Tuhin-SnapD/NewsMelt-Advance-News-Finder",
+      "language": "Python",
+      "framework": "python",
+      "priority": "pilot",
+      "onboarded_ci": false,
+      "workflows": [],
+      "build_status": "not_configured",
+      "test_status": "unverified",
+      "security_summary": "47 critical/high (100 Dependabot, 0 CodeQL)",
+      "dependabot_alerts": 100,
+      "dependabot_severities": {
+        "critical": 5,
+        "high": 42,
+        "medium": 28,
+        "low": 25
+      },
+      "codeql_alerts": 0,
+      "pending_dependencies": 14,
+      "dependabot_ci_failures": 0,
+      "last_commit": "2026-12-13T11:53:50Z",
+      "last_build": "2026-12-13T11:52:53Z",
+      "last_health_check": "2026-12-13T15:42:01.984972+00:00",
+      "overall_status": "RED",
+      "warnings": [
+        "Missing CI workflow"
+      ]
+    },
+    {
+      "repository": "One-Click-Multi-Cloud-Provisioner",
+      "url": "https://github.com/Tuhin-SnapD/One-Click-Multi-Cloud-Provisioner",
+      "language": "Python",
+      "framework": "python, iac",
+      "priority": "pilot",
+      "onboarded_ci": true,
+      "workflows": [
+        ".github/workflows/2-ci.yml",
+        ".github/workflows/ci.yml"
+      ],
+      "build_status": "failure",
+      "test_status": "failing",
+      "security_summary": "clean",
+      "dependabot_alerts": 0,
+      "dependabot_severities": {
+        "critical": 0,
+        "high": 0,
+        "medium": 0,
+        "low": 0
+      },
+      "codeql_alerts": 0,
+      "pending_dependencies": 0,
+      "dependabot_ci_failures": 0,
+      "last_commit": "2026-12-13T13:54:44Z",
+      "last_build": "2026-12-13T13:54:49Z",
+      "last_health_check": "2026-12-13T15:42:06.086175+00:00",
+      "overall_status": "RED",
+      "warnings": []
+    },
+    {
+      "repository": "paisa-rs",
+      "url": "https://github.com/Tuhin-SnapD/paisa-rs",
+      "language": "Rust",
+      "framework": "rust, react",
+      "priority": "pilot",
+      "onboarded_ci": false,
+      "workflows": [],
+      "build_status": "not_configured",
+      "test_status": "unverified",
+      "security_summary": "0 Dependabot, 1 CodeQL",
+      "dependabot_alerts": 0,
+      "dependabot_severities": {
+        "critical": 0,
+        "high": 0,
+        "medium": 0,
+        "low": 0
+      },
+      "codeql_alerts": 1,
+      "pending_dependencies": 0,
+      "dependabot_ci_failures": 0,
+      "last_commit": "2026-12-07T17:21:30Z",
+      "last_build": "2026-12-13T08:42:34Z",
+      "last_health_check": "2026-12-13T15:42:09.976955+00:00",
+      "overall_status": "YELLOW",
+      "warnings": [
+        "Missing CI workflow"
+      ]
+    },
+    {
+      "repository": "Portfolio",
+      "url": "https://github.com/Tuhin-SnapD/Portfolio",
+      "language": "TypeScript",
+      "framework": "react",
+      "priority": "standard",
+      "onboarded_ci": false,
+      "workflows": [],
+      "build_status": "not_configured",
+      "test_status": "unverified",
+      "security_summary": "34 critical/high (58 Dependabot, 9 CodeQL)",
+      "dependabot_alerts": 58,
+      "dependabot_severities": {
+        "critical": 3,
+        "high": 31,
+        "medium": 21,
+        "low": 3
+      },
+      "codeql_alerts": 9,
+      "pending_dependencies": 4,
+      "dependabot_ci_failures": 0,
+      "last_commit": "2026-12-13T10:35:02Z",
+      "last_build": "2026-12-13T10:35:05Z",
+      "last_health_check": "2026-12-13T15:42:12.333340+00:00",
+      "overall_status": "RED",
+      "warnings": [
+        "Missing CI workflow"
+      ]
+    },
+    {
+      "repository": "PricePilot-Intelligent-Pricing-Dashboard",
+      "url": "https://github.com/Tuhin-SnapD/PricePilot-Intelligent-Pricing-Dashboard",
+      "language": "JavaScript",
+      "framework": "django, react",
+      "priority": "pilot",
+      "onboarded_ci": false,
+      "workflows": [],
+      "build_status": "not_configured",
+      "test_status": "unverified",
+      "security_summary": "58 critical/high (100 Dependabot, 0 CodeQL)",
+      "dependabot_alerts": 100,
+      "dependabot_severities": {
+        "critical": 3,
+        "high": 55,
+        "medium": 36,
+        "low": 6
+      },
+      "codeql_alerts": 0,
+      "pending_dependencies": 3,
+      "dependabot_ci_failures": 0,
+      "last_commit": "2026-12-13T13:53:10Z",
+      "last_build": "2026-12-13T13:53:17Z",
+      "last_health_check": "2026-12-13T15:42:16.080286+00:00",
+      "overall_status": "RED",
+      "warnings": [
+        "Missing CI workflow"
+      ]
+    },
+    {
+      "repository": "Real-Time-Stock-Trading-Simulator",
+      "url": "https://github.com/Tuhin-SnapD/Real-Time-Stock-Trading-Simulator",
+      "language": "Python",
+      "framework": "python",
+      "priority": "pilot",
+      "onboarded_ci": false,
+      "workflows": [],
+      "build_status": "not_configured",
+      "test_status": "unverified",
+      "security_summary": "0 Dependabot, 1 CodeQL",
+      "dependabot_alerts": 0,
+      "dependabot_severities": {
+        "critical": 0,
+        "high": 0,
+        "medium": 0,
+        "low": 0
+      },
+      "codeql_alerts": 1,
+      "pending_dependencies": 0,
+      "dependabot_ci_failures": 0,
+      "last_commit": "2026-12-02T16:38:54Z",
+      "last_build": "2026-12-13T09:26:27Z",
+      "last_health_check": "2026-12-13T15:42:20.744263+00:00",
+      "overall_status": "YELLOW",
+      "warnings": [
+        "Missing CI workflow"
+      ]
+    },
+    {
+      "repository": "reconai",
+      "url": "https://github.com/Tuhin-SnapD/reconai",
+      "language": "Python",
+      "framework": "react, fastapi, docker",
+      "priority": "pilot",
+      "onboarded_ci": false,
+      "workflows": [],
+      "build_status": "not_configured",
+      "test_status": "unverified",
+      "security_summary": "clean",
+      "dependabot_alerts": 0,
+      "dependabot_severities": {
+        "critical": 0,
+        "high": 0,
+        "medium": 0,
+        "low": 0
+      },
+      "codeql_alerts": 0,
+      "pending_dependencies": 0,
+      "dependabot_ci_failures": 0,
+      "last_commit": "2026-12-07T19:27:41Z",
+      "last_build": "2026-12-13T11:35:51Z",
+      "last_health_check": "2026-12-13T15:42:23.114358+00:00",
+      "overall_status": "GREY",
+      "warnings": [
+        "Missing CI workflow"
+      ]
+    },
+    {
+      "repository": "Self-Healing-Kubernetes-Monitor",
+      "url": "https://github.com/Tuhin-SnapD/Self-Healing-Kubernetes-Monitor",
+      "language": "Python",
+      "framework": "python, docker",
+      "priority": "pilot",
+      "onboarded_ci": false,
+      "workflows": [],
+      "build_status": "not_configured",
+      "test_status": "unverified",
+      "security_summary": "0 Dependabot, 4 CodeQL",
+      "dependabot_alerts": 0,
+      "dependabot_severities": {
+        "critical": 0,
+        "high": 0,
+        "medium": 0,
+        "low": 0
+      },
+      "codeql_alerts": 4,
+      "pending_dependencies": 0,
+      "dependabot_ci_failures": 0,
+      "last_commit": "2026-12-13T12:44:26Z",
+      "last_build": "2026-12-13T12:43:39Z",
+      "last_health_check": "2026-12-13T15:42:25.573844+00:00",
+      "overall_status": "YELLOW",
+      "warnings": [
+        "Missing CI workflow"
+      ]
+    },
+    {
+      "repository": "shardx",
+      "url": "https://github.com/Tuhin-SnapD/shardx",
+      "language": "Go",
+      "framework": "go, react",
+      "priority": "pilot",
+      "onboarded_ci": false,
+      "workflows": [],
+      "build_status": "not_configured",
+      "test_status": "unverified",
+      "security_summary": "clean",
+      "dependabot_alerts": 0,
+      "dependabot_severities": {
+        "critical": 0,
+        "high": 0,
+        "medium": 0,
+        "low": 0
+      },
+      "codeql_alerts": 0,
+      "pending_dependencies": 0,
+      "dependabot_ci_failures": 0,
+      "last_commit": "2026-12-13T12:42:03Z",
+      "last_build": "2026-12-13T12:42:08Z",
+      "last_health_check": "2026-12-13T15:42:31.043476+00:00",
+      "overall_status": "GREY",
+      "warnings": [
+        "Missing CI workflow"
+      ]
+    },
+    {
+      "repository": "Todos-List",
+      "url": "https://github.com/Tuhin-SnapD/Todos-List",
+      "language": "CSS",
+      "framework": "python, react",
+      "priority": "standard",
+      "onboarded_ci": false,
+      "workflows": [],
+      "build_status": "not_configured",
+      "test_status": "unverified",
+      "security_summary": "58 critical/high (100 Dependabot, 1 CodeQL)",
+      "dependabot_alerts": 100,
+      "dependabot_severities": {
+        "critical": 3,
+        "high": 55,
+        "medium": 30,
+        "low": 12
+      },
+      "codeql_alerts": 1,
+      "pending_dependencies": 6,
+      "dependabot_ci_failures": 0,
+      "last_commit": "2026-12-13T09:41:22Z",
+      "last_build": "2026-12-13T09:36:06Z",
+      "last_health_check": "2026-12-13T15:42:33.604537+00:00",
+      "overall_status": "RED",
+      "warnings": [
+        "Missing CI workflow"
+      ]
+    },
+    {
+      "repository": "Traceveil",
+      "url": "https://github.com/Tuhin-SnapD/Traceveil",
+      "language": "Python",
+      "framework": "python",
+      "priority": "pilot",
+      "onboarded_ci": false,
+      "workflows": [],
+      "build_status": "not_configured",
+      "test_status": "unverified",
+      "security_summary": "clean",
+      "dependabot_alerts": 0,
+      "dependabot_severities": {
+        "critical": 0,
+        "high": 0,
+        "medium": 0,
+        "low": 0
+      },
+      "codeql_alerts": 0,
+      "pending_dependencies": 0,
+      "dependabot_ci_failures": 0,
+      "last_commit": "2026-10-24T14:33:33Z",
+      "last_build": "2026-12-13T09:24:51Z",
+      "last_health_check": "2026-12-13T15:42:37.098567+00:00",
+      "overall_status": "GREY",
+      "warnings": [
+        "Missing CI workflow"
+      ]
+    },
+    {
+      "repository": "Tuhin-SnapD.github.io",
+      "url": "https://github.com/Tuhin-SnapD/Tuhin-SnapD.github.io",
+      "language": "JavaScript",
+      "framework": "node",
+      "priority": "standard",
+      "onboarded_ci": true,
+      "workflows": [
+        ".github/workflows/deploy.yml"
+      ],
+      "build_status": "success",
+      "test_status": "passing",
+      "security_summary": "6 critical/high (16 Dependabot, 0 CodeQL)",
+      "dependabot_alerts": 16,
+      "dependabot_severities": {
+        "critical": 0,
+        "high": 6,
+        "medium": 9,
+        "low": 1
+      },
+      "codeql_alerts": 0,
+      "pending_dependencies": 5,
+      "dependabot_ci_failures": 0,
+      "last_commit": "2026-12-13T09:34:06Z",
+      "last_build": "2026-10-24T13:11:00Z",
+      "last_health_check": "2026-12-13T15:42:39.655425+00:00",
+      "overall_status": "RED",
+      "warnings": []
+    }
+  ]
+}

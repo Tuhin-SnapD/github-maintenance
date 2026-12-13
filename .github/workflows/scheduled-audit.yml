@@ -1,0 +1,68 @@
+name: Scheduled Portfolio Audit & Maintenance
+
+on:
+  schedule:
+    # Weekly Monday 02:30 UTC staggered maintenance window
+    - cron: "30 2 * * 1"
+  workflow_dispatch:
+    inputs:
+      create_alert_issues:
+        description: Create/update GitHub issues for RED/actionable findings
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+  issues: write
+  security-events: read
+
+concurrency:
+  group: scheduled-portfolio-audit
+  cancel-in-progress: true
+
+jobs:
+  audit-and-notify:
+    name: Portfolio Discovery, Audit & Health Collection
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.PORTFOLIO_AUDIT_TOKEN || github.token }}
+      GITHUB_OWNER: Tuhin-SnapD
+    steps:
+      - name: Checkout control plane
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Refresh repository inventory
+        run: python scripts/discover_repositories.py --owner "${{ env.GITHUB_OWNER }}" --output configs/repository-inventory.json
+
+      - name: Collect live CI, test & security health
+        run: python scripts/collect_health.py --owner "${{ env.GITHUB_OWNER }}" --inventory configs/repository-inventory.json --output dashboard/data.json
+
+      - name: Audit dependencies & outdated Actions
+        run: python scripts/audit_dependencies.py --owner "${{ env.GITHUB_OWNER }}" --inventory configs/repository-inventory.json --output reports/dependency-audit-latest.json
+
+      - name: Generate dashboard & markdown health summary
+        run: python scripts/generate_dashboard.py --health dashboard/data.json --report reports/latest-health-summary.md
+
+      - name: Notify actionable failures & vulnerabilities (never on success)
+        if: ${{ inputs.create_alert_issues != false }}
+        run: python scripts/notify_alerts.py --health dashboard/data.json --repo "${{ github.repository }}"
+
+      - name: Upload audit artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: portfolio-audit-reports
+          retention-days: 7
+          path: |
+            dashboard/data.json
+            reports/dependency-audit-latest.json
+            reports/latest-health-summary.md

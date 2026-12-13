@@ -1,0 +1,43 @@
+name: Portfolio Health Platform CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: portfolio-health-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate-platform:
+    name: Lint, Test & Schema Validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Lint with Ruff
+        run: ruff check scripts tests
+
+      - name: Run platform unit & integrity tests
+        run: pytest tests -v
+
+      - name: Verify onboarding dry-run script
+        run: python scripts/onboard_repositories.py --dry-run --inventory configs/repository-inventory.json

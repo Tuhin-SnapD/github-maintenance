@@ -1,0 +1,247 @@
+"""Comprehensive unit and structural integrity tests for github-maintenance."""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from collect_health import compute_overall_status  # noqa: E402
+from detect_stack import inspect_repository  # noqa: E402
+from discover_repositories import classify_repository, reconcile_inventory  # noqa: E402
+from notify_alerts import identify_actionable_alerts, sync_alert_issue  # noqa: E402
+from onboard_repositories import (  # noqa: E402
+    apply_plan_locally,
+    plan_repository_onboarding,
+    render_dependabot_config,
+)
+
+
+def test_reusable_workflows_reside_in_dot_github_and_use_workflow_call() -> None:
+    catalog = json.loads((ROOT / "reusable-workflows" / "catalog.json").read_text(encoding="utf-8"))
+    for wf_rel in catalog["workflows"]:
+        wf_path = ROOT / wf_rel
+        assert wf_path.exists(), f"Missing reusable workflow: {wf_rel}"
+        parsed = yaml.safe_load(wf_path.read_text(encoding="utf-8"))
+        # YAML parses `on:` as boolean True in PyYAML 1.1
+        triggers = parsed.get("on") or parsed.get(True)
+        assert isinstance(triggers, dict) and "workflow_call" in triggers
+        assert "permissions" in parsed
+
+
+def test_classification_excludes_forks_archived_and_non_owned() -> None:
+    exempt = {"Tuhin-SnapD", "github-maintenance"}
+    own_active = classify_repository(
+        {"name": "codemind", "owner": {"login": "Tuhin-SnapD"}, "fork": False, "archived": False},
+        owner="Tuhin-SnapD",
+        exempt_repos=exempt,
+    )
+    assert own_active["maintenance_eligible"] is True
+    assert own_active["exclusion_reason"] is None
+
+    fork_repo = classify_repository(
+        {"name": "airflow", "owner": {"login": "Tuhin-SnapD"}, "fork": True, "archived": False},
+        owner="Tuhin-SnapD",
+        exempt_repos=exempt,
+    )
+    assert fork_repo["maintenance_eligible"] is False
+    assert "fork" in fork_repo["exclusion_reason"].lower()
+
+    archived_repo = classify_repository(
+        {"name": "ai-lab", "owner": {"login": "Tuhin-SnapD"}, "fork": False, "archived": True},
+        owner="Tuhin-SnapD",
+        exempt_repos=exempt,
+    )
+    assert archived_repo["maintenance_eligible"] is False
+    assert "archived" in archived_repo["exclusion_reason"].lower()
+
+    collab_repo = classify_repository(
+        {"name": "Sensei", "owner": {"login": "ShubhGar"}, "fork": False, "archived": False},
+        owner="Tuhin-SnapD",
+        exempt_repos=exempt,
+    )
+    assert collab_repo["maintenance_eligible"] is False
+
+
+def test_reconcile_inventory_counts() -> None:
+    sample = [
+        {
+            "name": "codemind",
+            "owner": {"login": "Tuhin-SnapD"},
+            "fork": False,
+            "archived": False,
+            "private": False,
+        },
+        {
+            "name": "airflow",
+            "owner": {"login": "Tuhin-SnapD"},
+            "fork": True,
+            "archived": False,
+            "private": False,
+        },
+        {
+            "name": "yt_shorts_maker",
+            "owner": {"login": "Tuhin-SnapD"},
+            "fork": False,
+            "archived": True,
+            "private": True,
+        },
+        {
+            "name": "Sensei",
+            "owner": {"login": "ShubhGar"},
+            "fork": False,
+            "archived": False,
+            "private": False,
+        },
+    ]
+    inv = reconcile_inventory(sample, owner="Tuhin-SnapD", exempt_repos={"Tuhin-SnapD"})
+    assert inv["summary"]["owned_repositories"] == 3
+    assert inv["summary"]["owned_private_repositories"] == 1
+    assert inv["summary"]["maintenance_eligible_repositories"] == 1
+
+
+def test_onboarding_dry_run_idempotency_and_custom_workflow_preservation(tmp_path: Path) -> None:
+    repo_dir = tmp_path / "demo-api"
+    repo_dir.mkdir()
+    (repo_dir / "pyproject.toml").write_text(
+        '[project]\ndependencies=["fastapi>=0.115"]\n', encoding="utf-8"
+    )
+    (repo_dir / "Dockerfile").write_text("FROM python:3.12-slim\n", encoding="utf-8")
+
+    rules = json.loads(
+        (ROOT / "configs" / "stack-detection-rules.json").read_text(encoding="utf-8")
+    )
+    policy = yaml.safe_load(
+        (ROOT / "configs" / "maintenance-policy.yml").read_text(encoding="utf-8")
+    )
+    meta = {"name": "demo-api", "default_branch": "main"}
+
+    # Dry-run should not write files
+    plan1 = plan_repository_onboarding(meta, repo_dir, rules, policy)
+    assert ".github/workflows/central-ci.yml" in plan1["planned_writes"]
+    assert ".github/dependabot.yml" in plan1["planned_writes"]
+    assert apply_plan_locally(plan1, repo_dir, dry_run=True) == []
+    assert not (repo_dir / ".github" / "workflows" / "central-ci.yml").exists()
+
+    # Apply writes files once; repeated run is a no-op
+    written = apply_plan_locally(plan1, repo_dir, dry_run=False)
+    assert len(written) == 2
+    plan2 = plan_repository_onboarding(meta, repo_dir, rules, policy)
+    assert plan2["planned_writes"] == []
+
+    # Custom workflow preservation
+    custom_repo = tmp_path / "custom-repo"
+    (custom_repo / ".github" / "workflows").mkdir(parents=True)
+    (custom_repo / ".github" / "workflows" / "ci.yml").write_text(
+        "name: Custom\n", encoding="utf-8"
+    )
+    (custom_repo / "go.mod").write_text("module example\ngo 1.23\n", encoding="utf-8")
+    custom_plan = plan_repository_onboarding(
+        {"name": "custom-repo", "default_branch": "main"}, custom_repo, rules, policy
+    )
+    assert ".github/workflows/central-ci.yml" not in custom_plan["planned_writes"]
+    assert ".github/dependabot.yml" in custom_plan["planned_writes"]
+
+
+def test_detect_stack_handles_utf16_requirements_and_pnpm_monorepo(tmp_path: Path) -> None:
+    repo_dir = tmp_path / "hybrid"
+    (repo_dir / "backend").mkdir(parents=True)
+    (repo_dir / "frontend").mkdir(parents=True)
+    (repo_dir / "backend" / "manage.py").write_text("import django\n", encoding="utf-8")
+    (repo_dir / "backend" / "requirements.txt").write_bytes("Django==5.2.2\n".encode("utf-16"))
+    (repo_dir / "frontend" / "package.json").write_text(
+        '{"dependencies":{"react":"^18.3.0"}}', encoding="utf-8"
+    )
+    (repo_dir / "frontend" / "pnpm-lock.yaml").write_text(
+        "lockfileVersion: '9.0'\n", encoding="utf-8"
+    )
+
+    det = inspect_repository(repo_dir)
+    assert "django" in det["stacks"]
+    assert "react" in det["stacks"]
+    assert "pnpm" in det["ecosystems"]
+    dep_yml = yaml.safe_load(render_dependabot_config(det, {}))
+    ecosystems = {(u["package-ecosystem"], u["directory"]) for u in dep_yml["updates"]}
+    assert ("pip", "/backend") in ecosystems
+    assert ("npm", "/frontend") in ecosystems
+    assert ("github-actions", "/") in ecosystems
+
+
+def test_health_status_and_notifications() -> None:
+    assert (
+        compute_overall_status(
+            onboarded_ci=True,
+            latest_build_conclusion="success",
+            critical_or_high_alerts=0,
+            open_codeql_alerts=0,
+            pending_dep_prs=0,
+            medium_or_low_alerts=0,
+            warnings=[],
+        )
+        == "GREEN"
+    )
+
+    assert (
+        compute_overall_status(
+            onboarded_ci=True,
+            latest_build_conclusion="success",
+            critical_or_high_alerts=0,
+            open_codeql_alerts=0,
+            pending_dep_prs=2,
+            medium_or_low_alerts=0,
+            warnings=[],
+        )
+        == "YELLOW"
+    )
+
+    assert (
+        compute_overall_status(
+            onboarded_ci=True,
+            latest_build_conclusion="failure",
+            critical_or_high_alerts=0,
+            open_codeql_alerts=0,
+            pending_dep_prs=0,
+            medium_or_low_alerts=0,
+            warnings=[],
+        )
+        == "RED"
+    )
+
+    assert (
+        compute_overall_status(
+            onboarded_ci=False,
+            latest_build_conclusion=None,
+            critical_or_high_alerts=0,
+            open_codeql_alerts=0,
+            pending_dep_prs=0,
+            medium_or_low_alerts=0,
+            warnings=[],
+        )
+        == "GREY"
+    )
+
+    clean_health = {
+        "generated_at": "2026-12-13T00:00:00Z",
+        "repositories": [
+            {
+                "repository": "ok",
+                "url": "https://github.com/Tuhin-SnapD/ok",
+                "onboarded_ci": True,
+                "build_status": "success",
+                "dependabot_ci_failures": 0,
+                "dependabot_severities": {"critical": 0, "high": 0},
+                "codeql_alerts": 0,
+                "overall_status": "GREEN",
+            }
+        ],
+    }
+    assert identify_actionable_alerts(clean_health) == []
+    assert (
+        sync_alert_issue(None, "Tuhin-SnapD/github-maintenance", clean_health, dry_run=True)
+        == "no_alerts_clean"
+    )  # type: ignore[arg-type]

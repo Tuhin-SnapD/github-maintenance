@@ -1,0 +1,109 @@
+name: Reusable React / Next.js CI
+
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        description: Subdirectory containing React or Next.js package.json
+        required: false
+        type: string
+        default: "."
+      node-version:
+        description: Node.js version
+        required: false
+        type: string
+        default: "20"
+      package-manager:
+        description: Package manager (npm, pnpm, yarn)
+        required: false
+        type: string
+        default: "npm"
+      run-lint:
+        description: Run lint script if present
+        required: false
+        type: boolean
+        default: true
+      run-tests:
+        description: Run test script if present
+        required: false
+        type: boolean
+        default: true
+      run-build:
+        description: Run production build
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  react-ci:
+    name: React/Next.js CI (${{ inputs.working-directory }})
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        if: inputs.package-manager == 'pnpm'
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Set up Node.js ${{ inputs.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node-version }}
+          cache: ${{ inputs.package-manager }}
+          cache-dependency-path: |
+            ${{ inputs.working-directory }}/package-lock.json
+            ${{ inputs.working-directory }}/pnpm-lock.yaml
+            ${{ inputs.working-directory }}/yarn.lock
+
+      - name: Install dependencies
+        shell: bash
+        run: |
+          if [ "${{ inputs.package-manager }}" = "pnpm" ]; then
+            pnpm install --frozen-lockfile || pnpm install
+          elif [ "${{ inputs.package-manager }}" = "yarn" ]; then
+            yarn install --frozen-lockfile || yarn install
+          elif [ -f "package-lock.json" ]; then
+            npm ci
+          else
+            npm install
+          fi
+
+      - name: Typecheck & Lint
+        if: inputs.run-lint
+        shell: bash
+        run: |
+          if [ -f "tsconfig.json" ] && [ -x "./node_modules/.bin/tsc" ]; then
+            ./node_modules/.bin/tsc --noEmit
+          fi
+          if node -e "const p=require('./package.json'); process.exit(p.scripts && p.scripts.lint ? 0 : 1)"; then
+            ${{ inputs.package-manager }} run lint
+          fi
+
+      - name: Run React tests
+        if: inputs.run-tests
+        shell: bash
+        run: |
+          if node -e "const p=require('./package.json'); process.exit(p.scripts && p.scripts.test && !p.scripts.test.includes('no test specified') ? 0 : 1)"; then
+            CI=true ${{ inputs.package-manager }} test -- --watchAll=false || CI=true ${{ inputs.package-manager }} test
+          else
+            echo "::notice::No React test script defined."
+          fi
+
+      - name: Production build
+        if: inputs.run-build
+        shell: bash
+        env:
+          CI: "false"
+        run: |
+          if node -e "const p=require('./package.json'); process.exit(p.scripts && p.scripts.build ? 0 : 1)"; then
+            ${{ inputs.package-manager }} run build
+          fi

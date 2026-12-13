@@ -1,0 +1,90 @@
+name: Reusable Django CI
+
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        description: Subdirectory containing manage.py
+        required: false
+        type: string
+        default: "."
+      python-version:
+        description: Python version
+        required: false
+        type: string
+        default: "3.12"
+      requirements-file:
+        description: Requirements file relative to working-directory
+        required: false
+        type: string
+        default: "requirements.txt"
+      django-settings-module:
+        description: Optional DJANGO_SETTINGS_MODULE override
+        required: false
+        type: string
+        default: ""
+      run-lint:
+        description: Run ruff lint check
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  django-ci:
+    name: Django CI (${{ inputs.working-directory }})
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    env:
+      DJANGO_SECRET_KEY: ${{ env.DJANGO_SECRET_KEY || 'ci-ephemeral-not-for-production-use-only' }}
+      DEBUG: "False"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ inputs.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ inputs.python-version }}
+          cache: pip
+
+      - name: Install Django dependencies
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          REQ="${{ inputs.requirements-file }}"
+          if [ -f "$REQ" ]; then
+            if python -c "data=open('$REQ','rb').read(4); import sys; sys.exit(0 if data.startswith((b'\xff\xfe', b'\xfe\xff')) else 1)"; then
+              echo "::warning file=$REQ::Detected UTF-16 encoded requirements file; converting temporarily for pip."
+              python -c "txt=open('$REQ','rb').read().decode('utf-16'); open('/tmp/req_utf8.txt','w',encoding='utf-8').write(txt)"
+              pip install -r /tmp/req_utf8.txt
+            else
+              pip install -r "$REQ"
+            fi
+          fi
+          pip install ruff pytest pytest-django
+
+      - name: Lint with Ruff
+        if: inputs.run-lint
+        shell: bash
+        run: ruff check .
+
+      - name: Django system checks
+        shell: bash
+        run: |
+          if [ -n "${{ inputs.django-settings-module }}" ]; then
+            export DJANGO_SETTINGS_MODULE="${{ inputs.django-settings-module }}"
+          fi
+          python manage.py check
+
+      - name: Run Django tests
+        shell: bash
+        run: |
+          if [ -n "${{ inputs.django-settings-module }}" ]; then
+            export DJANGO_SETTINGS_MODULE="${{ inputs.django-settings-module }}"
+          fi
+          python manage.py test --noinput

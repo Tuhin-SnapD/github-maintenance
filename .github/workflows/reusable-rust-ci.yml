@@ -1,0 +1,62 @@
+name: Reusable Rust CI
+
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        description: Subdirectory containing Cargo.toml
+        required: false
+        type: string
+        default: "."
+      toolchain:
+        description: Rust toolchain (stable, beta, etc.)
+        required: false
+        type: string
+        default: "stable"
+      run-clippy:
+        description: Run cargo clippy
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  rust-ci:
+    name: Rust CI (${{ inputs.working-directory }})
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ inputs.toolchain }}
+          components: rustfmt, clippy
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ${{ inputs.working-directory }}
+
+      - name: Check formatting
+        shell: bash
+        run: cargo fmt --all -- --check
+
+      - name: Run Clippy
+        if: inputs.run-clippy
+        shell: bash
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Run Cargo tests
+        shell: bash
+        run: cargo test --workspace
+
+      - name: Build release check
+        shell: bash
+        run: cargo check --workspace --all-targets
