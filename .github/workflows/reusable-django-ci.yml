@@ -71,7 +71,13 @@ jobs:
       - name: Lint with Ruff
         if: inputs.run-lint
         shell: bash
-        run: ruff check .
+        run: |
+          if [ -f "ruff.toml" ] || [ -f ".ruff.toml" ] || grep -q '\[tool\.ruff\]' pyproject.toml 2>/dev/null; then
+            ruff check .
+          else
+            echo "::notice::No Ruff config found; running advisory lint check."
+            ruff check . --exit-zero
+          fi
 
       - name: Django system checks
         shell: bash

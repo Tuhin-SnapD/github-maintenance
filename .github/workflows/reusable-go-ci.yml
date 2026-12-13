@@ -39,7 +39,7 @@ jobs:
         with:
           go-version-file: ${{ inputs.working-directory }}/go.mod
           cache: true
-          cache-dependency-path: ${{ inputs.working-directory }}/go.sum
+          cache-dependency-path: ${{ inputs.working-directory }}/go.mod
 
       - name: Set up Go ${{ inputs.go-version }}
         if: inputs.go-version != 'go.mod'
@@ -47,7 +47,7 @@ jobs:
         with:
           go-version: ${{ inputs.go-version }}
           cache: true
-          cache-dependency-path: ${{ inputs.working-directory }}/go.sum
+          cache-dependency-path: ${{ inputs.working-directory }}/go.mod
 
       - name: Verify Go modules
         shell: bash

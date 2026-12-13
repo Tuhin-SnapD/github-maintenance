@@ -111,14 +111,15 @@ def render_central_caller_workflow(
             "with": with_inputs,
         }
 
-    # Add lightweight Trivy/CodeQL security scan job
+    # Add lightweight Trivy scan job; leave CodeQL disabled by default so repositories
+    # using GitHub Default CodeQL Setup do not hit advanced/default SARIF conflicts.
     sec_wf = ".github/workflows/reusable-security-scan.yml"
     jobs["security_scan"] = {
         "name": "Security Scan",
         "uses": f"{CONTROL_PLANE}/{sec_wf}@{ref}",
         "permissions": {"contents": "read", "security-events": "write"},
         "with": {
-            "codeql-language": primary_codeql_lang or "",
+            "codeql-language": "",
             "trivy-fs-scan": True,
             "fail-on-critical": False,
         },
