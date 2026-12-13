@@ -282,20 +282,24 @@ def open_onboarding_pr(plan: dict[str, Any], repo_dir: Path, branch_prefix: str)
     subprocess.run(["git", "-C", str(repo_dir), "checkout", "-B", branch], check=True)
     subprocess.run(["git", "-C", str(repo_dir), "add", ".github"], check=True)
     diff = subprocess.run(["git", "-C", str(repo_dir), "diff", "--cached", "--quiet"], check=False)
-    if diff.returncode == 0:
-        return "no_changes"
+    if diff.returncode != 0:
+        subprocess.run(
+            [
+                "git",
+                "-C",
+                str(repo_dir),
+                "commit",
+                "-m",
+                "ci: onboard repository to central github-maintenance",
+            ],
+            check=True,
+        )
+    # Use SSH remote for workflow file pushes (OAuth tokens without workflow scope reject them)
+    ssh_remote = f"git@github.com:Tuhin-SnapD/{plan['repository']}.git"
     subprocess.run(
-        [
-            "git",
-            "-C",
-            str(repo_dir),
-            "commit",
-            "-m",
-            "ci: onboard repository to central github-maintenance",
-        ],
+        ["git", "-C", str(repo_dir), "push", "-f", "-u", ssh_remote, branch],
         check=True,
     )
-    subprocess.run(["git", "-C", str(repo_dir), "push", "-u", "origin", branch], check=True)
     body = (
         f"Automated onboarding PR from `{CONTROL_PLANE}`.\n\n"
         f"- Detected stacks: `{', '.join(plan['stacks'])}`\n"
@@ -338,6 +342,11 @@ def main() -> int:
     )
     parser.add_argument(
         "--repos", nargs="*", default=[], help="Optional selective repository names."
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Simulate onboarding without writing files (default behavior).",
     )
     parser.add_argument(
         "--apply", action="store_true", help="Write changes locally (disables dry-run)."

@@ -40,7 +40,7 @@ jobs:
       run:
         working-directory: ${{ inputs.working-directory }}
     env:
-      DJANGO_SECRET_KEY: ${{ env.DJANGO_SECRET_KEY || 'ci-ephemeral-not-for-production-use-only' }}
+      DJANGO_SECRET_KEY: "ci-ephemeral-not-for-production-use-only"
       DEBUG: "False"
     steps:
       - name: Checkout repository
