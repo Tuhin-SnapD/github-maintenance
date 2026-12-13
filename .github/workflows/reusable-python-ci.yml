@@ -109,6 +109,11 @@ jobs:
         shell: bash
         run: python -m compileall -q ${{ inputs.compile-paths }}
 
+      - name: Pre-test setup
+        if: inputs.pre-test-command != ''
+        shell: bash
+        run: ${{ inputs.pre-test-command }}
+
       - name: Run unit and integration tests
         if: inputs.run-tests
         shell: bash
