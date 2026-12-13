@@ -23,6 +23,11 @@ on:
         required: false
         type: string
         default: "dev"
+      pre-test-command:
+        description: Optional shell command to run before pytest (e.g. start a local API)
+        required: false
+        type: string
+        default: ""
       run-lint:
         description: Run ruff lint check
         required: false
