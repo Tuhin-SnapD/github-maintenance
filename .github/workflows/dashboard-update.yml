@@ -26,6 +26,9 @@ jobs:
   build-dashboard:
     name: Refresh Live Health Data & Deploy Dashboard
     runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     env:
       GH_TOKEN: ${{ secrets.PORTFOLIO_AUDIT_TOKEN || github.token }}
       GITHUB_OWNER: Tuhin-SnapD
