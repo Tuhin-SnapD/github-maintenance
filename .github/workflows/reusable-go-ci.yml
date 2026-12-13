@@ -13,6 +13,11 @@ on:
         required: false
         type: string
         default: "go.mod"
+      packages:
+        description: Go package patterns to vet, test and build (e.g. "./cmd/... ./internal/...")
+        required: false
+        type: string
+        default: "./..."
       run-race-tests:
         description: Enable Go race detector during tests
         required: false
@@ -55,17 +60,17 @@ jobs:
 
       - name: Run go vet
         shell: bash
-        run: go vet ./...
+        run: go vet ${{ inputs.packages }}
 
       - name: Run tests
         shell: bash
         run: |
           if [ "${{ inputs.run-race-tests }}" = "true" ]; then
-            go test -race ./...
+            go test -race ${{ inputs.packages }}
           else
-            go test ./...
+            go test ${{ inputs.packages }}
           fi
 
       - name: Build packages
         shell: bash
-        run: go build ./...
+        run: go build ${{ inputs.packages }}
