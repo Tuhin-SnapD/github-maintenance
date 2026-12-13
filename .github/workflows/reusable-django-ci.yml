@@ -23,6 +23,16 @@ on:
         required: false
         type: string
         default: ""
+      postgres-db:
+        description: Database name for the CI PostgreSQL service
+        required: false
+        type: string
+        default: "postgres"
+      postgres-user:
+        description: Database user for the CI PostgreSQL service
+        required: false
+        type: string
+        default: "postgres"
       run-lint:
         description: Run ruff lint check
         required: false
@@ -42,6 +52,25 @@ jobs:
     env:
       DJANGO_SECRET_KEY: "ci-ephemeral-not-for-production-use-only"
       DEBUG: "False"
+      DB_HOST: "localhost"
+      DB_PORT: "5432"
+      DB_NAME: ${{ inputs.postgres-db }}
+      DB_USER: ${{ inputs.postgres-user }}
+      DB_PASSWORD: ""
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: ${{ inputs.postgres-db }}
+          POSTGRES_USER: ${{ inputs.postgres-user }}
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
