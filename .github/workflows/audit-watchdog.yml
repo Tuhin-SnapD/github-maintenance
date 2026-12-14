@@ -1,0 +1,99 @@
+name: Audit Watchdog
+
+# Watches the scheduled portfolio audit and re-dispatches it when it has not
+# succeeded for MAX_AGE_DAYS. Deliberately uses the built-in GITHUB_TOKEN with
+# actions: write, not the audit PAT, so a PAT expiry or scope problem cannot
+# silence the audit without turning this workflow red.
+
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: audit-watchdog
+  cancel-in-progress: false
+
+jobs:
+  watchdog:
+    name: Check audit freshness
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      AUDIT_WORKFLOW: scheduled-audit.yml
+      MAX_AGE_DAYS: "7"
+      DISPATCH_TIMEOUT_MINUTES: "20"
+    steps:
+      - name: Read the last successful audit run
+        id: check
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo="${GITHUB_REPOSITORY}"
+          last="$(gh api "repos/${repo}/actions/workflows/${AUDIT_WORKFLOW}/runs?status=success&per_page=1" --jq '.workflow_runs[0].created_at // empty')"
+          if [ -z "${last}" ]; then
+            echo "stale=true" >> "$GITHUB_OUTPUT"
+            echo "age_days=none" >> "$GITHUB_OUTPUT"
+            echo "last=none" >> "$GITHUB_OUTPUT"
+            echo "::warning::No successful run of ${AUDIT_WORKFLOW} has ever been recorded."
+            exit 0
+          fi
+          last_epoch="$(date -d "${last}" +%s)"
+          now_epoch="$(date +%s)"
+          age_days=$(( (now_epoch - last_epoch) / 86400 ))
+          echo "last=${last}" >> "$GITHUB_OUTPUT"
+          echo "age_days=${age_days}" >> "$GITHUB_OUTPUT"
+          if [ "${age_days}" -ge "${MAX_AGE_DAYS}" ]; then
+            echo "stale=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "stale=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "Last successful audit: ${last} (${age_days} day(s) ago). Stale threshold: ${MAX_AGE_DAYS}."
+
+      - name: Report a healthy audit
+        if: steps.check.outputs.stale != 'true'
+        shell: bash
+        run: |
+          echo "::notice::${AUDIT_WORKFLOW} last succeeded ${AGE_DAYS} day(s) ago, inside the ${MAX_AGE_DAYS}-day window. No dispatch needed."
+        env:
+          AGE_DAYS: ${{ steps.check.outputs.age_days }}
+
+      - name: Dispatch the audit
+        if: steps.check.outputs.stale == 'true'
+        id: dispatch
+        shell: bash
+        run: |
+          set -euo pipefail
+          dispatched_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          echo "dispatched_at=${dispatched_at}" >> "$GITHUB_OUTPUT"
+          echo "::warning::Last successful audit was ${AGE_DAYS} day(s) ago (${LAST}); dispatching ${AUDIT_WORKFLOW}."
+          gh workflow run "${AUDIT_WORKFLOW}" --repo "${GITHUB_REPOSITORY}" --ref main
+        env:
+          AGE_DAYS: ${{ steps.check.outputs.age_days }}
+          LAST: ${{ steps.check.outputs.last }}
+
+      - name: Wait for the dispatched audit to succeed
+        if: steps.check.outputs.stale == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo="${GITHUB_REPOSITORY}"
+          deadline=$(( $(date +%s) + DISPATCH_TIMEOUT_MINUTES * 60 ))
+          while [ "$(date +%s)" -lt "${deadline}" ]; do
+            sleep 30
+            status="$(gh api "repos/${repo}/actions/workflows/${AUDIT_WORKFLOW}/runs?per_page=1" \
+              --jq '.workflow_runs[0] | "\(.status)/\(.conclusion // "none")/\(.created_at)/\(.html_url)"')"
+            echo "Latest audit run: ${status}"
+            case "${status}" in
+              completed/success/*) echo "::notice::Dispatched audit succeeded."; exit 0 ;;
+              completed/failure/*|completed/timed_out/*|completed/cancelled/*)
+                echo "::error::Dispatched audit finished without success: ${status}"
+                exit 1 ;;
+            esac
+          done
+          echo "::error::The audit has not succeeded within ${DISPATCH_TIMEOUT_MINUTES} minutes of being dispatched. The portfolio audit is stale and needs attention."
+          exit 1
