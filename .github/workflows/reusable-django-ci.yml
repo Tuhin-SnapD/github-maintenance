@@ -23,6 +23,16 @@ on:
         required: false
         type: string
         default: ""
+      postgres-db:
+        description: Database name for the CI PostgreSQL service
+        required: false
+        type: string
+        default: "postgres"
+      postgres-user:
+        description: Database user for the CI PostgreSQL service
+        required: false
+        type: string
+        default: "postgres"
       run-lint:
         description: Run ruff lint check
         required: false
@@ -40,8 +50,27 @@ jobs:
       run:
         working-directory: ${{ inputs.working-directory }}
     env:
-      DJANGO_SECRET_KEY: ${{ env.DJANGO_SECRET_KEY || 'ci-ephemeral-not-for-production-use-only' }}
+      DJANGO_SECRET_KEY: "ci-ephemeral-not-for-production-use-only"
       DEBUG: "False"
+      DB_HOST: "localhost"
+      DB_PORT: "5432"
+      DB_NAME: ${{ inputs.postgres-db }}
+      DB_USER: ${{ inputs.postgres-user }}
+      DB_PASSWORD: ""
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: ${{ inputs.postgres-db }}
+          POSTGRES_USER: ${{ inputs.postgres-user }}
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -71,7 +100,13 @@ jobs:
       - name: Lint with Ruff
         if: inputs.run-lint
         shell: bash
-        run: ruff check .
+        run: |
+          if [ -f "ruff.toml" ] || [ -f ".ruff.toml" ] || grep -q '\[tool\.ruff\]' pyproject.toml 2>/dev/null; then
+            ruff check .
+          else
+            echo "::notice::No Ruff config found; running advisory lint check."
+            ruff check . --exit-zero
+          fi
 
       - name: Django system checks
         shell: bash

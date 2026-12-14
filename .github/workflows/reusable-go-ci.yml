@@ -13,6 +13,11 @@ on:
         required: false
         type: string
         default: "go.mod"
+      packages:
+        description: Go package patterns to vet, test and build (e.g. "./cmd/... ./internal/...")
+        required: false
+        type: string
+        default: "./..."
       run-race-tests:
         description: Enable Go race detector during tests
         required: false
@@ -33,13 +38,21 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Go
+      - name: Set up Go from go.mod
+        if: inputs.go-version == 'go.mod'
         uses: actions/setup-go@v5
         with:
-          go-version-file: ${{ inputs.go-version == 'go.mod' && format('{0}/go.mod', inputs.working-directory) || '' }}
-          go-version: ${{ inputs.go-version != 'go.mod' && inputs.go-version || '' }}
+          go-version-file: ${{ inputs.working-directory }}/go.mod
           cache: true
-          cache-dependency-path: ${{ inputs.working-directory }}/go.sum
+          cache-dependency-path: ${{ inputs.working-directory }}/go.mod
+
+      - name: Set up Go ${{ inputs.go-version }}
+        if: inputs.go-version != 'go.mod'
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ inputs.go-version }}
+          cache: true
+          cache-dependency-path: ${{ inputs.working-directory }}/go.mod
 
       - name: Verify Go modules
         shell: bash
@@ -47,17 +60,17 @@ jobs:
 
       - name: Run go vet
         shell: bash
-        run: go vet ./...
+        run: go vet ${{ inputs.packages }}
 
       - name: Run tests
         shell: bash
         run: |
           if [ "${{ inputs.run-race-tests }}" = "true" ]; then
-            go test -race ./...
+            go test -race ${{ inputs.packages }}
           else
-            go test ./...
+            go test ${{ inputs.packages }}
           fi
 
       - name: Build packages
         shell: bash
-        run: go build ./...
+        run: go build ${{ inputs.packages }}

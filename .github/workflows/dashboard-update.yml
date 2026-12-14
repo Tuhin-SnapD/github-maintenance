@@ -26,6 +26,9 @@ jobs:
   build-dashboard:
     name: Refresh Live Health Data & Deploy Dashboard
     runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     env:
       GH_TOKEN: ${{ secrets.PORTFOLIO_AUDIT_TOKEN || github.token }}
       GITHUB_OWNER: Tuhin-SnapD
@@ -51,12 +54,14 @@ jobs:
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v4
+        with:
+          enablement: true
 
       - name: Upload dashboard artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: dashboard
 
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
