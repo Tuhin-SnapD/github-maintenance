@@ -54,7 +54,7 @@ jobs:
         run: python scripts/generate_dashboard.py --health dashboard/data.json --report reports/latest-health-summary.md
 
       - name: Notify actionable failures & vulnerabilities (never on success)
-        if: ${{ inputs.create_alert_issues != false }}
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.create_alert_issues != false }}
         run: python scripts/notify_alerts.py --health dashboard/data.json --repo "${{ github.repository }}"
 
       - name: Upload audit artifacts
