@@ -11,6 +11,7 @@ from typing import Any
 from github_client import GitHubClient, resolve_gh_token
 
 UNAVAILABLE_SECURITY = "unavailable"
+UNAVAILABLE_SHARE_LIMIT = 0.5
 
 
 def compute_overall_status(
@@ -200,13 +201,19 @@ def main() -> int:
     unavailable = find_unavailable_security(records)
     if unavailable:
         listed = ", ".join(unavailable[:5]) + ("..." if len(unavailable) > 5 else "")
+        if len(unavailable) > len(records) * UNAVAILABLE_SHARE_LIMIT:
+            print(
+                f"::error::Security data unavailable for {len(unavailable)} of {len(records)} "
+                f"repositories ({listed}). An expired or under-scoped GH_TOKEN is the usual "
+                "cause; refusing to publish a degraded dashboard.",
+                flush=True,
+            )
+            return 1
         print(
-            f"::error::Security data unavailable for {len(unavailable)} of {len(records)} "
-            f"repositories ({listed}). An expired or under-scoped GH_TOKEN is the usual cause; "
-            "refusing to publish a degraded dashboard.",
+            f"::warning::Security data unavailable for {len(unavailable)} of {len(records)} "
+            f"repositories ({listed}); continuing with the rest.",
             flush=True,
         )
-        return 1
 
     counts = {"GREEN": 0, "YELLOW": 0, "RED": 0, "GREY": 0}
     for rec in records:
