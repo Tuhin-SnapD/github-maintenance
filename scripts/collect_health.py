@@ -10,6 +10,8 @@ from typing import Any
 
 from github_client import GitHubClient, resolve_gh_token
 
+UNAVAILABLE_SECURITY = "unavailable"
+
 
 def compute_overall_status(
     *,
@@ -127,7 +129,7 @@ def collect_repo_health(
         test_status = "failing"
 
     if dep_alerts_total is None and codeql_total is None:
-        security_summary = "unavailable"
+        security_summary = UNAVAILABLE_SECURITY
     elif crit_high > 0:
         dep_n = dep_alerts_total or 0
         cql_n = codeql_total or 0
@@ -161,6 +163,11 @@ def collect_repo_health(
     }
 
 
+def find_unavailable_security(records: list[dict[str, Any]]) -> list[str]:
+    """Return repositories whose security data could not be read at all."""
+    return [r["repository"] for r in records if r.get("security_summary") == UNAVAILABLE_SECURITY]
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Collect live GitHub portfolio health metrics.")
     parser.add_argument("--owner", default="Tuhin-SnapD")
@@ -189,6 +196,17 @@ def main() -> int:
     records = [
         collect_repo_health(client, args.owner, r, priority_repos=pilot_set) for r in eligible
     ]
+
+    unavailable = find_unavailable_security(records)
+    if unavailable:
+        listed = ", ".join(unavailable[:5]) + ("..." if len(unavailable) > 5 else "")
+        print(
+            f"::error::Security data unavailable for {len(unavailable)} of {len(records)} "
+            f"repositories ({listed}). An expired or under-scoped GH_TOKEN is the usual cause; "
+            "refusing to publish a degraded dashboard.",
+            flush=True,
+        )
+        return 1
 
     counts = {"GREEN": 0, "YELLOW": 0, "RED": 0, "GREY": 0}
     for rec in records:
