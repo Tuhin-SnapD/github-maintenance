@@ -21,6 +21,7 @@ MISSING_CANDIDATES = [
     "pandas",
     "torchmetrics",
 ]
+MIN_ELIGIBLE_REPOSITORIES = 1
 
 
 def classify_repository(
@@ -144,6 +145,39 @@ def load_exempt_repos(policy_path: Path) -> set[str]:
     return set(policy.get("eligibility", {}).get("exempt_repositories", []))
 
 
+def find_discovery_problems(inventory: dict[str, Any], baseline_path: Path) -> list[str]:
+    """Flag a discovery result that cannot be trusted: auth failure or mass repository loss.
+
+    A 401 from an expired or under-scoped token returns an empty list rather than an error,
+    so an empty or collapsed inventory is the only signal that discovery failed.
+    """
+    problems: list[str] = []
+    eligible = inventory["summary"]["maintenance_eligible_repositories"]
+
+    if eligible < MIN_ELIGIBLE_REPOSITORIES:
+        problems.append(
+            "Discovered zero maintenance-eligible repositories. An expired or under-scoped "
+            "GH_TOKEN answers 401 on every call, which looks like an empty account."
+        )
+        return problems
+
+    if baseline_path.exists():
+        try:
+            previous = json.loads(baseline_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            previous = {}
+        baseline = sum(
+            1 for item in previous.get("repositories", []) if item.get("maintenance_eligible")
+        )
+        if baseline > 0 and eligible * 2 < baseline:
+            problems.append(
+                f"Discovered {eligible} maintenance-eligible repositories, down from {baseline} "
+                f"in {baseline_path} (a drop of more than half)."
+            )
+
+    return problems
+
+
 def discover_from_github(
     owner: str, policy_path: Path, existing_inventory: Path | None = None
 ) -> dict[str, Any]:
@@ -198,6 +232,13 @@ def main() -> int:
         inventory = reconcile_inventory(raw_repos, owner=args.owner, exempt_repos=exempt)
     else:
         inventory = discover_from_github(args.owner, policy_path, existing_inventory=output_path)
+
+    problems = find_discovery_problems(inventory, output_path)
+    if problems:
+        for problem in problems:
+            print(f"::error::{problem}")
+        print(f"Refusing to write {output_path}: discovery looks wrong.", flush=True)
+        return 1
 
     output_path.write_text(json.dumps(inventory, indent=2) + "\n", encoding="utf-8")
     summary = inventory["summary"]
