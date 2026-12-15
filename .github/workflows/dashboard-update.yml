@@ -17,18 +17,20 @@ permissions:
   contents: write
   pages: write
   id-token: write
+  # Needed to clear a stale github-pages artifact left by an earlier attempt of
+  # the same run before uploading the new one.
+  actions: write
 
 concurrency:
   group: dashboard-pages
-  cancel-in-progress: true
+  # Queue deploys rather than cancelling them: a run cancelled mid-deploy can
+  # leave the Pages environment pointing at a half-published deployment.
+  cancel-in-progress: false
 
 jobs:
   build-dashboard:
-    name: Refresh Live Health Data & Deploy Dashboard
+    name: Refresh Live Health Data
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     env:
       GH_TOKEN: ${{ secrets.PORTFOLIO_AUDIT_TOKEN || github.token }}
       GITHUB_OWNER: Tuhin-SnapD
@@ -45,8 +47,9 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Collect live health data (non-destructive if rate-limited)
-        continue-on-error: true
+      - name: Collect live health data
+        # No continue-on-error: collect_health.py exits non-zero when security
+        # data is broadly unavailable, and the run must go red when it does.
         run: python scripts/collect_health.py --owner "${{ env.GITHUB_OWNER }}" --inventory configs/repository-inventory.json --output dashboard/data.json
 
       - name: Generate summary reports
@@ -57,11 +60,40 @@ jobs:
         with:
           enablement: true
 
+      - name: Remove stale github-pages artifacts from earlier attempts
+        # A re-run uploads a second artifact with the same name, and deploy-pages
+        # then fails with "Multiple artifacts named 'github-pages' were
+        # unexpectedly found". Clear anything this run already holds so exactly
+        # one artifact named github-pages is left for the deploy job.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          stale_ids=$(gh api --paginate \
+            "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts" \
+            --jq '.artifacts[] | select(.name == "github-pages") | .id')
+          if [ -z "${stale_ids}" ]; then
+            echo "No stale github-pages artifacts in run ${GITHUB_RUN_ID}."
+          else
+            for artifact_id in ${stale_ids}; do
+              echo "Deleting stale github-pages artifact ${artifact_id} from run ${GITHUB_RUN_ID}."
+              gh api -X DELETE "repos/${GITHUB_REPOSITORY}/actions/artifacts/${artifact_id}"
+            done
+          fi
+
       - name: Upload dashboard artifact
         uses: actions/upload-pages-artifact@v5
         with:
           path: dashboard
 
+  deploy:
+    name: Deploy Dashboard to GitHub Pages
+    needs: build-dashboard
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
