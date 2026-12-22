@@ -55,6 +55,9 @@ jobs:
 
       - name: Notify actionable failures & vulnerabilities (never on success)
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.create_alert_issues != false }}
+        # File the alert issue with this repo own token; the audit PAT is read-only.
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: python scripts/notify_alerts.py --health dashboard/data.json --repo "${{ github.repository }}"
 
       - name: Upload audit artifacts
@@ -66,3 +69,4 @@ jobs:
             dashboard/data.json
             reports/dependency-audit-latest.json
             reports/latest-health-summary.md
+
