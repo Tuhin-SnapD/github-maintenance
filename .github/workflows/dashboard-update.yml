@@ -59,27 +59,50 @@ jobs:
         # data is broadly unavailable, and the run must go red when it does.
         run: python scripts/collect_health.py --owner "${{ env.GITHUB_OWNER }}" --inventory configs/repository-inventory.json --output dashboard/data.json
 
-      - name: Refuse to publish empty or truncated health data
-        # The collector only guards against unreadable security data; a silent
-        # discovery or API failure that returns few or no repositories would still
-        # publish a green-looking dashboard. Fail the run instead.
+      - name: Refuse to publish empty, truncated or non-public health data
+        # collect_health.py only guards against unreadable security data, and it
+        # skips private repositories. This step is the last gate before Pages:
+        # the payload must be exactly the public eligible set from the inventory
+        # this run collected against.
         run: |
           python - <<'PY'
           import json
           import sys
           from pathlib import Path
 
+          def is_public(repo):
+              visibility = repo.get("visibility")
+              if visibility is None:
+                  return not repo.get("private", False)
+              return str(visibility).lower() == "public"
+
           data = json.loads(Path("dashboard/data.json").read_text(encoding="utf-8"))
+          inventory = json.loads(
+              Path("configs/repository-inventory.json").read_text(encoding="utf-8")
+          )
+          by_name = {r.get("name"): r for r in inventory.get("repositories", [])}
+          expected = sorted(
+              name for name, repo in by_name.items() if repo.get("maintenance_eligible") and is_public(repo)
+          )
           repos = data.get("repositories") or []
-          expected = (data.get("inventory_summary") or {}).get("maintenance_eligible_repositories")
+          published = sorted(repo.get("repository") for repo in repos)
+
           if not repos:
               sys.exit("dashboard/data.json has no repositories; refusing to publish an empty dashboard.")
-          if isinstance(expected, int) and expected != len(repos):
+          leaked = [name for name in published if not is_public(by_name.get(name, {}))]
+          if leaked:
               sys.exit(
-                  f"dashboard/data.json has {len(repos)} repositories but the inventory "
-                  f"expects {expected}; refusing to publish a truncated dashboard."
+                  "dashboard/data.json carries non-public repositories "
+                  f"({', '.join(leaked)}); refusing to publish them."
               )
-          print(f"Health data OK: {len(repos)} repositories.")
+          if published != expected:
+              missing = [name for name in expected if name not in published]
+              unexpected = [name for name in published if name not in expected]
+              sys.exit(
+                  f"dashboard/data.json does not match the public eligible inventory "
+                  f"(missing: {missing}, unexpected: {unexpected}); refusing to publish."
+              )
+          print(f"Health data OK: {len(repos)} public repositories.")
           PY
 
       - name: Generate summary reports

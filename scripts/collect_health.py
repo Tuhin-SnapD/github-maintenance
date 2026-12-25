@@ -14,6 +14,28 @@ UNAVAILABLE_SECURITY = "unavailable"
 UNAVAILABLE_SHARE_LIMIT = 0.5
 
 
+def is_public_repository(repo: dict[str, Any]) -> bool:
+    """Return whether a repository may appear in the published health payload.
+
+    ``dashboard/data.json`` is served from GitHub Pages, so it may only carry
+    public repositories. Inventory entries written by ``discover_repositories``
+    always set ``visibility``; the ``private`` fallback covers hand-edited files.
+    """
+    visibility = repo.get("visibility")
+    if visibility is None:
+        return not repo.get("private", False)
+    return str(visibility).lower() == "public"
+
+
+def split_by_visibility(
+    repositories: list[dict[str, Any]],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Split eligible repositories into the publishable and private sets."""
+    public = [r for r in repositories if is_public_repository(r)]
+    private = [r for r in repositories if not is_public_repository(r)]
+    return public, private
+
+
 def compute_overall_status(
     *,
     onboarded_ci: bool,
@@ -178,6 +200,15 @@ def main() -> int:
 
     inv = json.loads(Path(args.inventory).read_text(encoding="utf-8"))
     eligible = [r for r in inv.get("repositories", []) if r.get("maintenance_eligible")]
+    eligible, private_eligible = split_by_visibility(eligible)
+    if private_eligible:
+        listed = ", ".join(str(r.get("name", "?")) for r in private_eligible[:5])
+        print(
+            f"::notice::Skipping {len(private_eligible)} private repositories ({listed}): "
+            "dashboard/data.json is published to GitHub Pages and may only carry public "
+            "repositories.",
+            flush=True,
+        )
     pilot_set = {
         "codemind",
         "MeetingMind",
@@ -223,13 +254,17 @@ def main() -> int:
         "generated_at": datetime.now(UTC).isoformat(),
         "owner": args.owner,
         "inventory_summary": inv.get("summary", {}),
+        "skipped_private_repositories": len(private_eligible),
         "status_counts": counts,
         "repositories": records,
     }
     out = Path(args.output)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
-    print(f"Collected health for {len(records)} repositories -> {out} ({counts})")
+    print(
+        f"Collected health for {len(records)} public repositories -> {out} ({counts}); "
+        f"{len(private_eligible)} private repositories skipped."
+    )
     return 0
 
 

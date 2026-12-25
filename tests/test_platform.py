@@ -5,12 +5,15 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
+import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
+import collect_health  # noqa: E402
 from collect_health import compute_overall_status  # noqa: E402
 from detect_stack import inspect_repository  # noqa: E402
 from discover_repositories import classify_repository, reconcile_inventory  # noqa: E402
@@ -20,6 +23,23 @@ from onboard_repositories import (  # noqa: E402
     plan_repository_onboarding,
     render_dependabot_config,
 )
+
+
+class _FakeHealthClient:
+    """Stand-in for GitHubClient that answers every health read with an empty result."""
+
+    def __init__(self, *args: object, **kwargs: object) -> None:
+        self.calls: list[str] = []
+
+    def get(self, path: str) -> SimpleNamespace:
+        self.calls.append(path)
+        if "/actions/workflows" in path:
+            data: object = {"workflows": []}
+        elif "/actions/runs" in path:
+            data = {"workflow_runs": []}
+        else:
+            data = []
+        return SimpleNamespace(status=200, data=data, next_url=None, error=None)
 
 
 def test_reusable_workflows_reside_in_dot_github_and_use_workflow_call() -> None:
@@ -170,6 +190,50 @@ def test_detect_stack_handles_utf16_requirements_and_pnpm_monorepo(tmp_path: Pat
     assert ("pip", "/backend") in ecosystems
     assert ("npm", "/frontend") in ecosystems
     assert ("github-actions", "/") in ecosystems
+
+
+def test_private_repository_never_reaches_published_health(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    inventory = {
+        "summary": {"owned_repositories": 2, "maintenance_eligible_repositories": 2},
+        "repositories": [
+            {
+                "name": "public-repo",
+                "url": "https://github.com/Tuhin-SnapD/public-repo",
+                "maintenance_eligible": True,
+                "visibility": "public",
+            },
+            {
+                "name": "secret-repo",
+                "url": "https://github.com/Tuhin-SnapD/secret-repo",
+                "maintenance_eligible": True,
+                "visibility": "private",
+            },
+        ],
+    }
+    inventory_path = tmp_path / "inventory.json"
+    inventory_path.write_text(json.dumps(inventory), encoding="utf-8")
+    output_path = tmp_path / "data.json"
+
+    monkeypatch.setattr(collect_health, "GitHubClient", _FakeHealthClient)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "collect_health.py",
+            "--inventory",
+            str(inventory_path),
+            "--output",
+            str(output_path),
+        ],
+    )
+
+    assert collect_health.main() == 0
+    payload = json.loads(output_path.read_text(encoding="utf-8"))
+    assert [r["repository"] for r in payload["repositories"]] == ["public-repo"]
+    assert payload["skipped_private_repositories"] == 1
+    assert "secret-repo" not in output_path.read_text(encoding="utf-8")
 
 
 def test_health_status_and_notifications() -> None:
