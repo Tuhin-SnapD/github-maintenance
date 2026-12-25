@@ -1,9 +1,10 @@
 name: Audit Watchdog
 
-# Watches the scheduled portfolio audit and re-dispatches it when it has not
-# succeeded for MAX_AGE_DAYS. Deliberately uses the built-in GITHUB_TOKEN with
-# actions: write, not the audit PAT, so a PAT expiry or scope problem cannot
-# silence the audit without turning this workflow red.
+# Watches the scheduled portfolio audit and re-dispatches it when its most
+# recent run failed (a retry the next day) or when it has not succeeded for
+# MAX_AGE_DAYS. Deliberately uses the built-in GITHUB_TOKEN with actions: write,
+# not the audit PAT, so a PAT expiry or scope problem cannot silence the audit
+# without turning this workflow red.
 
 on:
   schedule:
@@ -13,6 +14,7 @@ on:
 permissions:
   contents: read
   actions: write
+  issues: write
 
 concurrency:
   group: audit-watchdog
@@ -25,75 +27,174 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       AUDIT_WORKFLOW: scheduled-audit.yml
+      ALERT_ISSUE: "6"
       MAX_AGE_DAYS: "7"
+      # A failed run younger than this is left alone: the daily cron supplies the
+      # "next day" retry, and this keeps a manual watchdog run from double-dispatching.
+      RETRY_MIN_AGE_HOURS: "6"
       DISPATCH_TIMEOUT_MINUTES: "20"
     steps:
-      - name: Read the last successful audit run
+      - name: Read the last successful and the latest audit run
         id: check
         shell: bash
         run: |
           set -euo pipefail
           repo="${GITHUB_REPOSITORY}"
+
           last="$(gh api "repos/${repo}/actions/workflows/${AUDIT_WORKFLOW}/runs?status=success&per_page=1" --jq '.workflow_runs[0].created_at // empty')"
+          latest_created="$(gh api "repos/${repo}/actions/workflows/${AUDIT_WORKFLOW}/runs?per_page=1" --jq '.workflow_runs[0].created_at // empty')"
+          latest_status="$(gh api "repos/${repo}/actions/workflows/${AUDIT_WORKFLOW}/runs?per_page=1" --jq '.workflow_runs[0].status // empty')"
+          latest_conclusion="$(gh api "repos/${repo}/actions/workflows/${AUDIT_WORKFLOW}/runs?per_page=1" --jq '.workflow_runs[0].conclusion // empty')"
+          latest_url="$(gh api "repos/${repo}/actions/workflows/${AUDIT_WORKFLOW}/runs?per_page=1" --jq '.workflow_runs[0].html_url // empty')"
+          latest_id="$(gh api "repos/${repo}/actions/workflows/${AUDIT_WORKFLOW}/runs?per_page=1" --jq '.workflow_runs[0].id // 0')"
+
+          echo "latest_created=${latest_created}" >> "$GITHUB_OUTPUT"
+          echo "latest_conclusion=${latest_conclusion}" >> "$GITHUB_OUTPUT"
+          echo "latest_url=${latest_url}" >> "$GITHUB_OUTPUT"
+          echo "latest_id=${latest_id}" >> "$GITHUB_OUTPUT"
+
           if [ -z "${last}" ]; then
             echo "stale=true" >> "$GITHUB_OUTPUT"
             echo "age_days=none" >> "$GITHUB_OUTPUT"
             echo "last=none" >> "$GITHUB_OUTPUT"
             echo "::warning::No successful run of ${AUDIT_WORKFLOW} has ever been recorded."
-            exit 0
-          fi
-          last_epoch="$(date -d "${last}" +%s)"
-          now_epoch="$(date +%s)"
-          age_days=$(( (now_epoch - last_epoch) / 86400 ))
-          echo "last=${last}" >> "$GITHUB_OUTPUT"
-          echo "age_days=${age_days}" >> "$GITHUB_OUTPUT"
-          if [ "${age_days}" -ge "${MAX_AGE_DAYS}" ]; then
-            echo "stale=true" >> "$GITHUB_OUTPUT"
           else
-            echo "stale=false" >> "$GITHUB_OUTPUT"
+            last_epoch="$(date -d "${last}" +%s)"
+            now_epoch="$(date +%s)"
+            age_days=$(( (now_epoch - last_epoch) / 86400 ))
+            echo "last=${last}" >> "$GITHUB_OUTPUT"
+            echo "age_days=${age_days}" >> "$GITHUB_OUTPUT"
+            if [ "${age_days}" -ge "${MAX_AGE_DAYS}" ]; then
+              echo "stale=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "stale=false" >> "$GITHUB_OUTPUT"
+            fi
+            echo "Last successful audit: ${last} (${age_days} day(s) ago). Stale threshold: ${MAX_AGE_DAYS}."
           fi
-          echo "Last successful audit: ${last} (${age_days} day(s) ago). Stale threshold: ${MAX_AGE_DAYS}."
+
+          # Retry a failed audit on the next daily run instead of waiting out the
+          # seven-day window. The seven-day check above stays as the backstop.
+          failed="false"
+          if [ "${latest_status}" = "completed" ] && [ -n "${latest_created}" ] \
+            && [ -n "${latest_conclusion}" ] && [ "${latest_conclusion}" != "success" ]; then
+            age_hours=$(( ( $(date +%s) - $(date -d "${latest_created}" +%s) ) / 3600 ))
+            if [ "${age_hours}" -ge "${RETRY_MIN_AGE_HOURS}" ]; then
+              failed="true"
+            fi
+            echo "Latest audit run ${latest_created} concluded ${latest_conclusion} (${age_hours}h ago): ${latest_url}"
+          else
+            echo "Latest audit run ${latest_created} is ${latest_status}/${latest_conclusion}."
+          fi
+          echo "failed=${failed}" >> "$GITHUB_OUTPUT"
 
       - name: Report a healthy audit
-        if: steps.check.outputs.stale != 'true'
+        if: steps.check.outputs.stale != 'true' && steps.check.outputs.failed != 'true'
         shell: bash
         run: |
-          echo "::notice::${AUDIT_WORKFLOW} last succeeded ${AGE_DAYS} day(s) ago, inside the ${MAX_AGE_DAYS}-day window. No dispatch needed."
+          echo "::notice::${AUDIT_WORKFLOW} last succeeded ${AGE_DAYS} day(s) ago, inside the ${MAX_AGE_DAYS}-day window, and its latest run did not fail. No dispatch needed."
         env:
           AGE_DAYS: ${{ steps.check.outputs.age_days }}
 
       - name: Dispatch the audit
-        if: steps.check.outputs.stale == 'true'
+        if: steps.check.outputs.stale == 'true' || steps.check.outputs.failed == 'true'
         id: dispatch
         shell: bash
         run: |
           set -euo pipefail
           dispatched_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           echo "dispatched_at=${dispatched_at}" >> "$GITHUB_OUTPUT"
-          echo "::warning::Last successful audit was ${AGE_DAYS} day(s) ago (${LAST}); dispatching ${AUDIT_WORKFLOW}."
+          echo "::warning::Last successful audit: ${LAST} (${AGE_DAYS} day(s) ago). Latest run: ${LATEST_CONCLUSION} ${LATEST_URL}. Dispatching ${AUDIT_WORKFLOW}."
           gh workflow run "${AUDIT_WORKFLOW}" --repo "${GITHUB_REPOSITORY}" --ref main
         env:
           AGE_DAYS: ${{ steps.check.outputs.age_days }}
           LAST: ${{ steps.check.outputs.last }}
+          LATEST_CONCLUSION: ${{ steps.check.outputs.latest_conclusion }}
+          LATEST_URL: ${{ steps.check.outputs.latest_url }}
 
       - name: Wait for the dispatched audit to succeed
-        if: steps.check.outputs.stale == 'true'
+        if: steps.check.outputs.stale == 'true' || steps.check.outputs.failed == 'true'
         shell: bash
         run: |
           set -euo pipefail
           repo="${GITHUB_REPOSITORY}"
           deadline=$(( $(date +%s) + DISPATCH_TIMEOUT_MINUTES * 60 ))
+
+          # Locate the run this watchdog dispatched. Reading the newest run instead
+          # would re-read the failed run that triggered the retry.
+          run_id=""
           while [ "$(date +%s)" -lt "${deadline}" ]; do
-            sleep 30
-            status="$(gh api "repos/${repo}/actions/workflows/${AUDIT_WORKFLOW}/runs?per_page=1" \
-              --jq '.workflow_runs[0] | "\(.status)/\(.conclusion // "none")/\(.created_at)/\(.html_url)"')"
-            echo "Latest audit run: ${status}"
-            case "${status}" in
-              completed/success/*) echo "::notice::Dispatched audit succeeded."; exit 0 ;;
-              completed/failure/*|completed/timed_out/*|completed/cancelled/*)
-                echo "::error::Dispatched audit finished without success: ${status}"
-                exit 1 ;;
-            esac
+            sleep 15
+            run_id="$(gh api "repos/${repo}/actions/workflows/${AUDIT_WORKFLOW}/runs?per_page=10" \
+              --jq "[.workflow_runs[] | select(.id > ${BEFORE_RUN_ID})] | sort_by(.id) | .[0].id // empty")"
+            if [ -n "${run_id}" ]; then
+              break
+            fi
           done
-          echo "::error::The audit has not succeeded within ${DISPATCH_TIMEOUT_MINUTES} minutes of being dispatched. The portfolio audit is stale and needs attention."
+          if [ -z "${run_id}" ]; then
+            echo "::error::The audit was dispatched but no new run appeared within ${DISPATCH_TIMEOUT_MINUTES} minutes. The portfolio audit is stale and needs attention."
+            exit 1
+          fi
+          run_url="${GITHUB_SERVER_URL}/${repo}/actions/runs/${run_id}"
+          echo "Dispatched audit run: ${run_url}"
+
+          while [ "$(date +%s)" -lt "${deadline}" ]; do
+            status="$(gh api "repos/${repo}/actions/runs/${run_id}" \
+              --jq '"\(.status)/\(.conclusion // "none")"')"
+            echo "Dispatched audit run ${run_id}: ${status}"
+            case "${status}" in
+              completed/success)
+                echo "::notice::Dispatched audit succeeded: ${run_url}"
+                exit 0
+                ;;
+              completed/*)
+                echo "::error::Dispatched audit finished without success: ${status} (${run_url})"
+                exit 1
+                ;;
+            esac
+            sleep 30
+          done
+          echo "::error::The audit has not succeeded within ${DISPATCH_TIMEOUT_MINUTES} minutes of being dispatched (${run_url}). The portfolio audit is stale and needs attention."
           exit 1
+        env:
+          BEFORE_RUN_ID: ${{ steps.check.outputs.latest_id }}
+
+      - name: Comment on the alert issue when the retry does not restore the audit
+        if: failure()
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo="${GITHUB_REPOSITORY}"
+          run_url="${GITHUB_SERVER_URL}/${repo}/actions/runs/${GITHUB_RUN_ID}"
+
+          # One comment per day at most: the daily cron would otherwise repeat the
+          # same failure every 24 hours while the underlying cause is unfixed.
+          recent="$(gh api "repos/${repo}/issues/${ALERT_ISSUE}/comments?per_page=30" \
+            --jq '[.[] | select(.user.login == "github-actions[bot]") | .created_at] | sort | reverse | .[0] // empty')"
+          if [ -n "${recent}" ]; then
+            age_hours=$(( ( $(date +%s) - $(date -d "${recent}" +%s) ) / 3600 ))
+            if [ "${age_hours}" -lt 20 ]; then
+              echo "::notice::A watchdog comment was already posted ${age_hours}h ago; not repeating it."
+              exit 0
+            fi
+          fi
+
+          {
+            echo "## Audit watchdog could not restore the portfolio audit"
+            echo ""
+            echo "- Watchdog run: ${run_url}"
+            echo "- Latest audit run: ${LATEST_CONCLUSION} ${LATEST_URL}"
+            echo "- Last successful audit: ${LAST} (${AGE_DAYS} day(s) ago)"
+            echo "- Retry dispatched at: ${DISPATCHED_AT:-not dispatched}"
+            echo ""
+            echo "The audit has not succeeded, so \`dashboard/data.json\` and this issue are stale."
+            echo "An expired or under-scoped \`PORTFOLIO_AUDIT_TOKEN\` is the usual cause; the"
+            echo "watchdog retries daily and posts at most one comment a day while the audit stays broken."
+          } > /tmp/watchdog-comment.md
+
+          gh issue comment "${ALERT_ISSUE}" --repo "${repo}" --body-file /tmp/watchdog-comment.md
+        env:
+          AGE_DAYS: ${{ steps.check.outputs.age_days }}
+          LAST: ${{ steps.check.outputs.last }}
+          LATEST_CONCLUSION: ${{ steps.check.outputs.latest_conclusion }}
+          LATEST_URL: ${{ steps.check.outputs.latest_url }}
+          DISPATCHED_AT: ${{ steps.dispatch.outputs.dispatched_at }}
