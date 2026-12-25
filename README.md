@@ -70,6 +70,7 @@ To refresh the dashboard by hand, run the `Update & Publish Health Dashboard` wo
 - Private repositories are deliberately excluded from the published dashboard and from the audit payload, because `dashboard/data.json` is served publicly. There is no private-only path yet.
 - The dashboard is a snapshot from the last run, not live telemetry. `generated_at` in `data.json` is the truth.
 - `configs/repository-inventory.json` in this repository is a working copy. The workflows regenerate it per run; the committed version is not authoritative.
+- MIT licensed. The reusable workflows and the scripts are meant to be copied and adapted.
 
 ## Contributing
 
