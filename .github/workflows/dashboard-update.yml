@@ -12,6 +12,11 @@ on:
       - "scripts/generate_dashboard.py"
       - "configs/repository-inventory.json"
   workflow_dispatch:
+  # Republish as soon as an audit succeeds so the dashboard never trails it by
+  # up to six days. The Wednesday schedule below stays as the fallback.
+  workflow_run:
+    workflows: ["Scheduled Portfolio Audit & Maintenance"]
+    types: [completed]
 
 permissions:
   contents: write
@@ -30,6 +35,8 @@ concurrency:
 jobs:
   build-dashboard:
     name: Refresh Live Health Data
+    # workflow_run fires on failed audits as well; only republish after a success.
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ secrets.PORTFOLIO_AUDIT_TOKEN || github.token }}
@@ -51,6 +58,29 @@ jobs:
         # No continue-on-error: collect_health.py exits non-zero when security
         # data is broadly unavailable, and the run must go red when it does.
         run: python scripts/collect_health.py --owner "${{ env.GITHUB_OWNER }}" --inventory configs/repository-inventory.json --output dashboard/data.json
+
+      - name: Refuse to publish empty or truncated health data
+        # The collector only guards against unreadable security data; a silent
+        # discovery or API failure that returns few or no repositories would still
+        # publish a green-looking dashboard. Fail the run instead.
+        run: |
+          python - <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          data = json.loads(Path("dashboard/data.json").read_text(encoding="utf-8"))
+          repos = data.get("repositories") or []
+          expected = (data.get("inventory_summary") or {}).get("maintenance_eligible_repositories")
+          if not repos:
+              sys.exit("dashboard/data.json has no repositories; refusing to publish an empty dashboard.")
+          if isinstance(expected, int) and expected != len(repos):
+              sys.exit(
+                  f"dashboard/data.json has {len(repos)} repositories but the inventory "
+                  f"expects {expected}; refusing to publish a truncated dashboard."
+              )
+          print(f"Health data OK: {len(repos)} repositories.")
+          PY
 
       - name: Generate summary reports
         run: python scripts/generate_dashboard.py --health dashboard/data.json --report reports/latest-health-summary.md
