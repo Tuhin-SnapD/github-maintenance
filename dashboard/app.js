@@ -103,8 +103,14 @@ async function init() {
   document.getElementById("last-updated").textContent = `Last updated: ${fmtDate(data.generated_at)}`;
 
   const inv = data.inventory_summary || {};
-  document.getElementById("inventory-pill").textContent =
-    `Eligible: ${inv.maintenance_eligible_repositories ?? (data.repositories || []).length} / Owned: ${inv.owned_repositories ?? "—"}`;
+  // Count what this page actually carries: private repositories are skipped by
+  // collect_health.py, so the inventory's eligible count can be higher.
+  const published = (data.repositories || []).length;
+  const pill = document.getElementById("inventory-pill");
+  pill.textContent = `Eligible: ${published} / Owned: ${inv.owned_repositories ?? "—"}`;
+  pill.title = data.skipped_private_repositories
+    ? `${published} public repositories shown; ${data.skipped_private_repositories} private repositories are not published.`
+    : `${published} repositories shown.`;
 
   populateLanguages(data.repositories || []);
   renderTable();
