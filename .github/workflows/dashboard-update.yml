@@ -54,6 +54,13 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
+      - name: Refresh the repository inventory
+        # The committed inventory is only as fresh as the last commit, and the
+        # audit refreshes its own copy in the runner without committing it. A
+        # repository created since the last commit never reached this dashboard.
+        # Discover first so this run collects against the real repository set.
+        run: python scripts/discover_repositories.py --owner "${{ env.GITHUB_OWNER }}" --output configs/repository-inventory.json
+
       - name: Collect live health data
         # No continue-on-error: collect_health.py exits non-zero when security
         # data is broadly unavailable, and the run must go red when it does.
