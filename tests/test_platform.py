@@ -5,12 +5,15 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
+import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
+import notify_alerts  # noqa: E402
 from collect_health import compute_overall_status  # noqa: E402
 from detect_stack import inspect_repository  # noqa: E402
 from discover_repositories import classify_repository, reconcile_inventory  # noqa: E402
@@ -170,6 +173,104 @@ def test_detect_stack_handles_utf16_requirements_and_pnpm_monorepo(tmp_path: Pat
     assert ("pip", "/backend") in ecosystems
     assert ("npm", "/frontend") in ecosystems
     assert ("github-actions", "/") in ecosystems
+
+
+class _FakeIssueClient:
+    """Stand-in for GitHubClient that records issue writes and can refuse them."""
+
+    def __init__(
+        self,
+        issues: list[dict[str, object]] | None = None,
+        patch_status: int = 200,
+        post_status: int = 201,
+        post_number: int = 7,
+    ) -> None:
+        self.issues = issues or []
+        self.patch_status = patch_status
+        self.post_status = post_status
+        self.post_number = post_number
+        self.calls: list[tuple[str, str, dict[str, object]]] = []
+
+    def get(self, path: str) -> SimpleNamespace:
+        return SimpleNamespace(status=200, data=self.issues, next_url=None, error=None)
+
+    def patch(self, path: str, payload: dict[str, object]) -> SimpleNamespace:
+        self.calls.append(("PATCH", path, payload))
+        return SimpleNamespace(
+            status=self.patch_status, data={}, next_url=None, error="refused by test"
+        )
+
+    def post(self, path: str, payload: dict[str, object]) -> SimpleNamespace:
+        self.calls.append(("POST", path, payload))
+        data = {"number": self.post_number} if self.post_status in (200, 201) else None
+        return SimpleNamespace(
+            status=self.post_status, data=data, next_url=None, error="refused by test"
+        )
+
+
+def _failing_health() -> dict[str, object]:
+    return {
+        "generated_at": "2026-12-25T00:00:00Z",
+        "repositories": [
+            {
+                "repository": "bad",
+                "url": "https://github.com/Tuhin-SnapD/bad",
+                "onboarded_ci": True,
+                "build_status": "failure",
+                "dependabot_ci_failures": 0,
+                "dependabot_severities": {"critical": 0, "high": 0},
+                "codeql_alerts": 0,
+                "overall_status": "RED",
+            }
+        ],
+    }
+
+
+def test_alert_issue_update_reports_a_refused_write() -> None:
+    notify_alerts.RETRY_DELAY_SECONDS = 0
+    health = _failing_health()
+
+    accepted = _FakeIssueClient(issues=[{"number": 6}])
+    assert sync_alert_issue(accepted, "o/r", health) == "updated_issue_6"
+
+    refused = _FakeIssueClient(issues=[{"number": 6}], patch_status=403)
+    assert sync_alert_issue(refused, "o/r", health) == "failed_update_issue_6_403"
+    assert sum(1 for call in refused.calls if call[0] == "PATCH") == notify_alerts.RETRY_ATTEMPTS
+
+
+def test_alert_issue_create_reports_failure_and_skips_pull_requests() -> None:
+    notify_alerts.RETRY_DELAY_SECONDS = 0
+    health = _failing_health()
+
+    assert sync_alert_issue(_FakeIssueClient(issues=[]), "o/r", health) == "created_issue_7"
+
+    refused = _FakeIssueClient(issues=[], post_status=403)
+    assert sync_alert_issue(refused, "o/r", health) == "failed_create_issue_403"
+
+    # /issues returns pull requests too; a labelled PR must not be treated as the
+    # alert thread, so this must take the create path rather than PATCH the PR.
+    pr_only = _FakeIssueClient(issues=[{"number": 9, "pull_request": {"url": "x"}}])
+    assert sync_alert_issue(pr_only, "o/r", health) == "created_issue_7"
+    assert all(call[0] == "POST" for call in pr_only.calls)
+
+
+def test_notify_main_fails_when_the_write_does_not_land(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    notify_alerts.RETRY_DELAY_SECONDS = 0
+    health_path = tmp_path / "data.json"
+    health_path.write_text(json.dumps(_failing_health()), encoding="utf-8")
+    monkeypatch.setattr(
+        notify_alerts,
+        "GitHubClient",
+        lambda **kwargs: _FakeIssueClient(issues=[{"number": 6}], patch_status=403),
+    )
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["notify_alerts.py", "--health", str(health_path), "--repo", "o/r"],
+    )
+    assert notify_alerts.main() == 1
 
 
 def test_health_status_and_notifications() -> None:
