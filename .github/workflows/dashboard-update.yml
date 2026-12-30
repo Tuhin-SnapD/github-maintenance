@@ -11,6 +11,7 @@ on:
       - "scripts/collect_health.py"
       - "scripts/generate_dashboard.py"
       - "configs/repository-inventory.json"
+      - "configs/maintenance-policy.yml"
   workflow_dispatch:
   # Republish as soon as an audit succeeds so the dashboard never trails it by
   # up to six days. The Wednesday schedule below stays as the fallback.

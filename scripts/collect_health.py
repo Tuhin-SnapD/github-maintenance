@@ -192,6 +192,23 @@ def find_unavailable_security(records: list[dict[str, Any]]) -> list[str]:
     return [r["repository"] for r in records if r.get("security_summary") == UNAVAILABLE_SECURITY]
 
 
+class _PolicyLoader(yaml.SafeLoader):
+    """Check explicit field names before YAML merges are expanded or keys overwritten."""
+
+    def compose_mapping_node(self, anchor: str | None) -> yaml.MappingNode:
+        node = super().compose_mapping_node(anchor)
+        seen: set[object] = set()
+        for key, _ in node.value:
+            if not isinstance(key, yaml.ScalarNode):
+                raise ValueError("Expected scalar field names in the policy")
+            # PyYAML resolves e.g. yes and true to the same key. Merge keys are directives.
+            name = key.value if key.tag == "tag:yaml.org,2002:merge" else self.construct_object(key)
+            if name in seen:
+                raise ValueError("Duplicate policy field")
+            seen.add(name)
+        return node
+
+
 def pilot_repositories(policy: object) -> set[str]:
     """Return repository names from every scheduled tier, rejecting malformed policies."""
     schedules = policy.get("schedules") if isinstance(policy, dict) else None
@@ -219,12 +236,12 @@ def main() -> int:
     args = parser.parse_args()
 
     try:
-        policy = yaml.safe_load(Path(args.policy).read_text(encoding="utf-8"))
+        policy = yaml.load(Path(args.policy).read_text(encoding="utf-8"), Loader=_PolicyLoader)
         pilot_set = pilot_repositories(policy)
     except (OSError, ValueError, yaml.YAMLError):
         print(
             f"::error::Cannot load repository tiers from {args.policy}. "
-            "Check schedules.tiers and the repos list in each tier.",
+            "Check for duplicate keys, schedules.tiers and the repos list in each tier.",
             flush=True,
         )
         return 1

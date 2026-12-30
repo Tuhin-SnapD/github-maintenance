@@ -193,6 +193,13 @@ def test_detect_stack_handles_utf16_requirements_and_pnpm_monorepo(tmp_path: Pat
     assert ("github-actions", "/") in ecosystems
 
 
+def test_policy_changes_trigger_dashboard_refresh() -> None:
+    path = ROOT / ".github/workflows/dashboard-update.yml"
+    workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
+    triggers = workflow.get("on") or workflow[True]
+    assert "configs/maintenance-policy.yml" in triggers["push"]["paths"]
+
+
 def test_pilot_repositories_come_from_the_schedule() -> None:
     policy = {"schedules": {"tiers": {"tier_1_core": {"repos": ["north"]}}}}
     assert collect_health.pilot_repositories(policy) == {"north"}
@@ -236,7 +243,16 @@ def test_health_priority_follows_the_selected_policy(
 
 
 @pytest.mark.parametrize(
-    "policy", [None, "schedules: [", "{}", "schedules: {tiers: {a: {repos: north}}}"]
+    "policy",
+    [
+        None,
+        "schedules: [",
+        "{}",
+        "schedules: {tiers: {a: {repos: north}}}",
+        "schedules: {tiers: {a: {repos: [north]}, a: {repos: [south]}}}",
+        "schedules: {tiers: {a: {repos: [north], repos: [south]}}}",
+        "schedules: {tiers: {yes: {repos: [north]}, true: {repos: [south]}}}",
+    ],
 )
 def test_bad_policy_stops_before_collection(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, policy: str | None
@@ -249,9 +265,12 @@ def test_bad_policy_stops_before_collection(
     Path("configs/repository-inventory.json").write_text('{"repositories": []}', encoding="utf-8")
     if policy is not None:
         Path("configs/maintenance-policy.yml").write_text(policy, encoding="utf-8")
+    dashboard = Path("dashboard/data.json")
+    dashboard.parent.mkdir()
+    dashboard.write_bytes(b'{"previous": true}')
 
     assert collect_health.main() == 1
-    assert not Path("dashboard").exists()
+    assert dashboard.read_bytes() == b'{"previous": true}'
 
 
 def test_private_repository_never_reaches_published_health(
