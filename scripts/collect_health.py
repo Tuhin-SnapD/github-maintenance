@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+import yaml
 from github_client import GitHubClient, resolve_gh_token
 
 UNAVAILABLE_SECURITY = "unavailable"
@@ -191,12 +192,59 @@ def find_unavailable_security(records: list[dict[str, Any]]) -> list[str]:
     return [r["repository"] for r in records if r.get("security_summary") == UNAVAILABLE_SECURITY]
 
 
+class _PolicyLoader(yaml.SafeLoader):
+    """Check explicit field names before YAML merges are expanded or keys overwritten."""
+
+    def compose_mapping_node(self, anchor: str | None) -> yaml.MappingNode:
+        node = super().compose_mapping_node(anchor)
+        seen: set[object] = set()
+        for key, _ in node.value:
+            if not isinstance(key, yaml.ScalarNode):
+                raise ValueError("Expected scalar field names in the policy")
+            # PyYAML resolves e.g. yes and true to the same key. Merge keys are directives.
+            name = key.value if key.tag == "tag:yaml.org,2002:merge" else self.construct_object(key)
+            if name in seen:
+                raise ValueError("Duplicate policy field")
+            seen.add(name)
+        return node
+
+
+def pilot_repositories(policy: object) -> set[str]:
+    """Return repository names from every scheduled tier, rejecting malformed policies."""
+    schedules = policy.get("schedules") if isinstance(policy, dict) else None
+    tiers = schedules.get("tiers") if isinstance(schedules, dict) else None
+    if not isinstance(tiers, dict):
+        raise ValueError("Expected a schedules.tiers mapping")
+
+    pilots: set[str] = set()
+    for tier in tiers.values():
+        repos = tier.get("repos") if isinstance(tier, dict) else None
+        if not isinstance(repos, list) or not all(
+            isinstance(name, str) and name and name == name.strip() for name in repos
+        ):
+            raise ValueError("Expected a list of repository names in each tier")
+        pilots.update(repos)
+    return pilots
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Collect live GitHub portfolio health metrics.")
     parser.add_argument("--owner", default="Tuhin-SnapD")
     parser.add_argument("--inventory", default="configs/repository-inventory.json")
+    parser.add_argument("--policy", default="configs/maintenance-policy.yml")
     parser.add_argument("--output", default="dashboard/data.json")
     args = parser.parse_args()
+
+    try:
+        policy = yaml.load(Path(args.policy).read_text(encoding="utf-8"), Loader=_PolicyLoader)
+        pilot_set = pilot_repositories(policy)
+    except (OSError, ValueError, yaml.YAMLError):
+        print(
+            f"::error::Cannot load repository tiers from {args.policy}. "
+            "Check for duplicate keys, schedules.tiers and the repos list in each tier.",
+            flush=True,
+        )
+        return 1
 
     inv = json.loads(Path(args.inventory).read_text(encoding="utf-8"))
     eligible = [r for r in inv.get("repositories", []) if r.get("maintenance_eligible")]
@@ -209,20 +257,6 @@ def main() -> int:
             "repositories.",
             flush=True,
         )
-    pilot_set = {
-        "codemind",
-        "MeetingMind",
-        "shardx",
-        "paisa-rs",
-        "GoProxy",
-        "Self-Healing-Kubernetes-Monitor",
-        "PricePilot-Intelligent-Pricing-Dashboard",
-        "NewsMelt-Advance-News-Finder",
-        "One-Click-Multi-Cloud-Provisioner",
-        "Real-Time-Stock-Trading-Simulator",
-        "Traceveil",
-        "reconai",
-    }
 
     client = GitHubClient(token=resolve_gh_token())
     records = [

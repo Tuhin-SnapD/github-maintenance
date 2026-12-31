@@ -193,6 +193,86 @@ def test_detect_stack_handles_utf16_requirements_and_pnpm_monorepo(tmp_path: Pat
     assert ("github-actions", "/") in ecosystems
 
 
+def test_policy_changes_trigger_dashboard_refresh() -> None:
+    path = ROOT / ".github/workflows/dashboard-update.yml"
+    workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
+    triggers = workflow.get("on") or workflow[True]
+    assert "configs/maintenance-policy.yml" in triggers["push"]["paths"]
+
+
+def test_pilot_repositories_come_from_the_schedule() -> None:
+    policy = {"schedules": {"tiers": {"tier_1_core": {"repos": ["north"]}}}}
+    assert collect_health.pilot_repositories(policy) == {"north"}
+
+
+@pytest.mark.parametrize("override", [False, True])
+def test_health_priority_follows_the_selected_policy(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, override: bool
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(collect_health, "GitHubClient", _FakeHealthClient)
+    monkeypatch.setattr(collect_health, "resolve_gh_token", lambda: "")
+    configs = tmp_path / "configs"
+    configs.mkdir()
+    repositories = [
+        {"name": name, "url": f"https://example.org/{name}", "maintenance_eligible": True}
+        for name in ("north", "south", "west")
+    ]
+    (configs / "repository-inventory.json").write_text(
+        json.dumps({"repositories": repositories}), encoding="utf-8"
+    )
+    (configs / "maintenance-policy.yml").write_text(
+        "schedules: {tiers: {tier_1_core: {repos: [north]}}}", encoding="utf-8"
+    )
+    argv = ["collect_health.py"]
+    if override:
+        Path("other.yml").write_text(
+            "schedules: {tiers: {first: {repos: [south]}, second: {repos: [west]}}}",
+            encoding="utf-8",
+        )
+        argv.extend(["--policy", "other.yml"])
+    monkeypatch.setattr(sys, "argv", argv)
+
+    assert collect_health.main() == 0
+    payload = json.loads(Path("dashboard/data.json").read_text(encoding="utf-8"))
+    priorities = {r["repository"]: r["priority"] for r in payload["repositories"]}
+    if override:
+        assert priorities == {"north": "standard", "south": "pilot", "west": "pilot"}
+    else:
+        assert priorities == {"north": "pilot", "south": "standard", "west": "standard"}
+
+
+@pytest.mark.parametrize(
+    "policy",
+    [
+        None,
+        "schedules: [",
+        "{}",
+        "schedules: {tiers: {a: {repos: north}}}",
+        "schedules: {tiers: {a: {repos: [north]}, a: {repos: [south]}}}",
+        "schedules: {tiers: {a: {repos: [north], repos: [south]}}}",
+        "schedules: {tiers: {yes: {repos: [north]}, true: {repos: [south]}}}",
+    ],
+)
+def test_bad_policy_stops_before_collection(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, policy: str | None
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, "argv", ["collect_health.py"])
+    monkeypatch.setattr(collect_health, "GitHubClient", _FakeHealthClient)
+    monkeypatch.setattr(collect_health, "resolve_gh_token", lambda: pytest.fail("token lookup"))
+    Path("configs").mkdir()
+    Path("configs/repository-inventory.json").write_text('{"repositories": []}', encoding="utf-8")
+    if policy is not None:
+        Path("configs/maintenance-policy.yml").write_text(policy, encoding="utf-8")
+    dashboard = Path("dashboard/data.json")
+    dashboard.parent.mkdir()
+    dashboard.write_bytes(b'{"previous": true}')
+
+    assert collect_health.main() == 1
+    assert dashboard.read_bytes() == b'{"previous": true}'
+
+
 def test_private_repository_never_reaches_published_health(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
