@@ -14,6 +14,46 @@ from detect_stack import inspect_repository
 
 CONTROL_PLANE = "Tuhin-SnapD/github-maintenance"
 
+# Packages whose version is pinned by another requirement in the same manifest.
+# A dependabot group that moves one of them on its own produces a set pip cannot
+# resolve, so they stay out of the groups and get individual pull requests
+# instead. Add to this list when a group bump cannot be made to resolve.
+DEPENDABOT_GROUP_HOLD_BACK: dict[str, tuple[str, ...]] = {
+    "pip": (
+        "spacy",
+        "spacy-legacy",
+        "spacy-loggers",
+        "thinc",
+        "srsly",
+        "weasel",
+        "confection",
+        "newspaper3k",
+        "tinysegmenter",
+        "mpmath",
+    ),
+}
+
+
+def dependabot_groups(hold_back: tuple[str, ...]) -> dict[str, Any]:
+    """Return the version-update and security-update groups for one ecosystem."""
+    groups: dict[str, Any] = {
+        "minor-and-patch": {
+            "applies-to": "version-updates",
+            "patterns": ["*"],
+            "update-types": ["minor", "patch"],
+        },
+        "security-updates": {
+            "applies-to": "security-updates",
+            "patterns": ["*"],
+        },
+    }
+    if hold_back:
+        # A copy per group keeps yaml.safe_dump from emitting an anchor and alias.
+        for group in groups.values():
+            group["exclude-patterns"] = list(hold_back)
+    return groups
+
+
 
 def load_policy(policy_path: Path) -> dict[str, Any]:
     """Load maintenance-policy.yml."""
@@ -170,14 +210,16 @@ def render_dependabot_config(detection: dict[str, Any], policy: dict[str, Any]) 
         if key in seen:
             continue
         seen.add(key)
-        updates.append(
-            {
-                "package-ecosystem": dep_eco,
-                "directory": directory,
-                "schedule": {"interval": interval},
-                "open-pull-requests-limit": pr_limit,
-            }
-        )
+        entry: dict[str, Any] = {
+            "package-ecosystem": dep_eco,
+            "directory": directory,
+            "schedule": {"interval": interval},
+            "open-pull-requests-limit": pr_limit,
+        }
+        hold_back = DEPENDABOT_GROUP_HOLD_BACK.get(dep_eco)
+        if hold_back is not None:
+            entry["groups"] = dependabot_groups(hold_back)
+        updates.append(entry)
 
     updates.append(
         {
