@@ -193,6 +193,23 @@ def test_detect_stack_handles_utf16_requirements_and_pnpm_monorepo(tmp_path: Pat
     assert ("github-actions", "/") in ecosystems
 
 
+def test_generated_dependabot_groups_hold_back_pinned_packages(tmp_path: Path) -> None:
+    repo_dir = tmp_path / "repo"
+    (repo_dir / "backend").mkdir(parents=True)
+    (repo_dir / "backend" / "manage.py").write_text("import django\n", encoding="utf-8")
+    (repo_dir / "backend" / "requirements.txt").write_text("Django==5.2.2\n", encoding="utf-8")
+
+    dep_yml = yaml.safe_load(render_dependabot_config(inspect_repository(repo_dir), {}))
+    by_ecosystem = {u["package-ecosystem"]: u for u in dep_yml["updates"]}
+    pip_entry = by_ecosystem["pip"]
+    excluded = set(pip_entry["groups"]["minor-and-patch"]["exclude-patterns"])
+    assert {"spacy", "thinc", "srsly", "weasel", "tinysegmenter", "mpmath"} <= excluded
+    assert excluded == set(pip_entry["groups"]["security-updates"]["exclude-patterns"])
+    # The rendered file must stay plain YAML: no anchors or aliases.
+    rendered = render_dependabot_config(inspect_repository(repo_dir), {})
+    assert "&id" not in rendered and "*id" not in rendered
+
+
 def test_policy_changes_trigger_dashboard_refresh() -> None:
     path = ROOT / ".github/workflows/dashboard-update.yml"
     workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
