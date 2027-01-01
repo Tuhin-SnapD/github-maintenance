@@ -10,6 +10,7 @@ from typing import Any
 
 import yaml
 from github_client import GitHubClient, resolve_gh_token
+from trawl import map_items
 
 UNAVAILABLE_SECURITY = "unavailable"
 UNAVAILABLE_SHARE_LIMIT = 0.5
@@ -233,6 +234,8 @@ def main() -> int:
     parser.add_argument("--inventory", default="configs/repository-inventory.json")
     parser.add_argument("--policy", default="configs/maintenance-policy.yml")
     parser.add_argument("--output", default="dashboard/data.json")
+    parser.add_argument("--concurrency", type=int, default=4, help="repositories collected in parallel")
+    parser.add_argument("--timeout", type=float, default=120.0, help="seconds allowed per repository")
     args = parser.parse_args()
 
     try:
@@ -259,9 +262,31 @@ def main() -> int:
         )
 
     client = GitHubClient(token=resolve_gh_token())
-    records = [
-        collect_repo_health(client, args.owner, r, priority_repos=pilot_set) for r in eligible
-    ]
+    # One repository failing used to abort the whole collection, and a slow one
+    # held up every repository after it. Collect them with a bounded fan-out so a
+    # single bad repository is reported and the rest still land, in inventory order.
+    report = map_items(
+        lambda repo: collect_repo_health(client, args.owner, repo, priority_repos=pilot_set),
+        eligible,
+        concurrency=args.concurrency,
+        timeout=args.timeout,
+        retries=1,
+    )
+    records = [outcome.value for outcome in report.outcomes if outcome.ok]
+    if report.failures:
+        names = [
+            f"{eligible[outcome.index].get('name', '?')} ({outcome.error['type']}: {outcome.error['message']})"
+            for outcome in report.failures
+        ]
+        print(
+            f"::warning::Health collection failed for {len(names)} of {report.total} repositories: "
+            + "; ".join(names[:5])
+            + ("..." if len(names) > 5 else ""),
+            flush=True,
+        )
+        if len(report.failures) > len(eligible) * UNAVAILABLE_SHARE_LIMIT:
+            print("::error::Too many repositories failed to collect; refusing to publish.", flush=True)
+            return 1
 
     unavailable = find_unavailable_security(records)
     if unavailable:
@@ -296,7 +321,8 @@ def main() -> int:
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     print(
-        f"Collected health for {len(records)} public repositories -> {out} ({counts}); "
+        f"Collected health for {len(records)} of {report.total} public repositories in "
+        f"{report.duration_ms:.0f} ms at concurrency {report.concurrency} -> {out} ({counts}); "
         f"{len(private_eligible)} private repositories skipped."
     )
     return 0
