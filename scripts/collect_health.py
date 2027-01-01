@@ -234,8 +234,12 @@ def main() -> int:
     parser.add_argument("--inventory", default="configs/repository-inventory.json")
     parser.add_argument("--policy", default="configs/maintenance-policy.yml")
     parser.add_argument("--output", default="dashboard/data.json")
-    parser.add_argument("--concurrency", type=int, default=4, help="repositories collected in parallel")
-    parser.add_argument("--timeout", type=float, default=120.0, help="seconds allowed per repository")
+    parser.add_argument(
+        "--concurrency", type=int, default=4, help="repositories collected in parallel"
+    )
+    parser.add_argument(
+        "--timeout", type=float, default=120.0, help="seconds allowed per repository"
+    )
     args = parser.parse_args()
 
     try:
@@ -275,17 +279,24 @@ def main() -> int:
     records = [outcome.value for outcome in report.outcomes if outcome.ok]
     if report.failures:
         names = [
-            f"{eligible[outcome.index].get('name', '?')} ({outcome.error['type']}: {outcome.error['message']})"
+            "{} ({}: {})".format(
+                eligible[outcome.index].get("name", "?"),
+                outcome.error["type"],
+                outcome.error["message"],
+            )
             for outcome in report.failures
         ]
+        listed = "; ".join(names[:5]) + ("..." if len(names) > 5 else "")
         print(
-            f"::warning::Health collection failed for {len(names)} of {report.total} repositories: "
-            + "; ".join(names[:5])
-            + ("..." if len(names) > 5 else ""),
+            f"::warning::Health collection failed for {len(names)} of {report.total} "
+            f"repositories: {listed}",
             flush=True,
         )
         if len(report.failures) > len(eligible) * UNAVAILABLE_SHARE_LIMIT:
-            print("::error::Too many repositories failed to collect; refusing to publish.", flush=True)
+            print(
+                "::error::Too many repositories failed to collect; refusing to publish.",
+                flush=True,
+            )
             return 1
 
     unavailable = find_unavailable_security(records)
